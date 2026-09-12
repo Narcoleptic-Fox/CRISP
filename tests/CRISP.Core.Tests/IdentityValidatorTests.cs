@@ -1,6 +1,6 @@
-using Charlie.Core.Identity;
+using CRISP.Core.Identity;
 
-namespace Charlie.Core.Tests;
+namespace CRISP.Core.Tests;
 
 public sealed class IdentityValidatorTests
 {

@@ -1,6 +1,7 @@
-using Charlie.Core.Common;
+using CRISP.Core.Common;
+using CRISP.Core.Extensions;
 
-namespace Charlie.Core.Tests;
+namespace CRISP.Core.Tests;
 
 public sealed class QueryableExtensionsTests
 {

@@ -1,6 +1,6 @@
-using Charlie.Core.Common;
+using CRISP.Core.Common;
 
-namespace Charlie.Core.Tests;
+namespace CRISP.Core.Tests;
 
 public sealed class CommandValidatorTests
 {
