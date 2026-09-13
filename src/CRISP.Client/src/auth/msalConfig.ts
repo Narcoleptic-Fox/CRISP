@@ -10,7 +10,7 @@ const clientId = 'clientId'
 // Entra requires the redirect URI to exactly match a value registered on the
 // app registration. The origin is taken from the running site so a single
 // build works across dev/staging/prod; only the path differs and is dictated
-// by what Siemens IT registered for this app (some apps use /signin-oidc,
+// by what IT registered for this app (some apps use /signin-oidc,
 // others the site root). Override via VITE_REDIRECT_URI (a path, e.g.
 // "/signin-oidc"); defaults to "/" when unset. new URL() also accepts a full
 // absolute URL here and uses it verbatim.
