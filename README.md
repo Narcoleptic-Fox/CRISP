@@ -55,8 +55,8 @@ CRISP/
 `Item` is the slice to copy: `src/CRISP.Core/Items/` (contracts + validators),
 `src/CRISP.Server/Features/Items/` (one file per operation, endpoint and service together),
 `ItemEntity` + `ItemConfiguration`, `ItemEvents` + `ItemRenamedLogger`, and its tests in both test
-projects. Adding a feature means copying it and renaming; the docs site (`npm run docs:dev` at the
-root, or `docs/` as plain Markdown) has the pattern in full.
+projects. Adding a feature means copying it and renaming; `docs/` has the pattern
+in full.
 <!--#endif-->
 
 ## Running locally
@@ -102,6 +102,7 @@ way they are.
 ```bash
 dotnet test --project tests/CRISP.Template.Tests/CRISP.Template.Tests.csproj
 dotnet pack CRISP.Templates.csproj -c Release -o artifacts
+npm ci && npm run docs:dev    # this repository's docs site; generated applications get docs/ as Markdown only
 ```
 <!--#endif-->
 

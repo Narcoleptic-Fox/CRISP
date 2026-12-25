@@ -125,24 +125,15 @@ public sealed class TemplateSmokeTests : IDisposable
             );
         }
 
-        // Design entries are template history; the section index and the docs tooling ship.
+        // Design entries are template history; the section index ships.
         File.Exists(Path.Combine(output, "docs", "design", "2026-09-12-production-consolidation.md")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "docs", "design", "index.md")).ShouldBeTrue();
-        // The docs tooling is the shared docmd-kit package, not scripts copied into the project.
-        // A generated project must therefore depend on it and name its plugin, or its docs site
-        // builds with no sidebar generator; and it must not carry the old local copies.
-        var docsPackage = await File.ReadAllTextAsync(
-            Path.Combine(output, "package.json"),
-            TestContext.Current.CancellationToken
-        );
-        docsPackage.ShouldContain("\"docmd-kit\": \"github:Dieshen/docmd-kit#v");
-        docsPackage.ShouldContain("docmd-kit check-nav");
-        var docsConfig = await File.ReadAllTextAsync(
-            Path.Combine(output, "docmd.config.json"),
-            TestContext.Current.CancellationToken
-        );
-        docsConfig.ShouldContain("\"docmd-kit/nav-gen\"");
-        Directory.Exists(Path.Combine(output, "tools", "docs")).ShouldBeFalse();
+        // The docs site belongs to the template repository: a generated project gets docs/ as Markdown
+        // and none of the docmd tooling, so it takes no dependency on docmd or docmd-kit.
+        foreach (var file in new[] { "docmd.config.json", "package.json", "package-lock.json" })
+            File.Exists(Path.Combine(output, file)).ShouldBeFalse($"docs site file leaked: {file}");
+        Directory.Exists(Path.Combine(output, "assets")).ShouldBeFalse();
+        Directory.Exists(Path.Combine(output, "tools")).ShouldBeFalse();
         Directory.Exists(Path.Combine(output, "site")).ShouldBeFalse();
         File.Exists(Path.Combine(output, ".github", "workflows", "docs.yml")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "CRISP.Templates.csproj")).ShouldBeFalse();
