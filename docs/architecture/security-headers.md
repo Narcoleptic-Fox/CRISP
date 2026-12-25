@@ -79,6 +79,9 @@ window governs fair usage once identity is known.
 | Per IP (anonymous) | remote address | `RateLimiting:AnonymousPermitLimitPerMinute` = 20 |
 | Per user (authenticated) | user name | `RateLimiting:AuthenticatedPermitLimitPerMinute` = 100 |
 
+The health endpoints and the SPA's pages are exempt (`DisableRateLimiting`). A probe refused with a
+`429` makes the load balancer replace a healthy instance, and a page load never carries a token.
+
 `ResolvePerIpPartitionKey` returns no partition (no limit) for loopback and for any
 **authenticated** request. Authenticated users share an address with everyone behind the same NAT
 or load balancer; keeping them in the per-IP window meant the second user to do anything heavy hit

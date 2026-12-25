@@ -1,6 +1,7 @@
 using CRISP.Server.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace CRISP.Server.Middleware;
 
@@ -24,7 +25,7 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var (statusCode, title) = MapException(exception);
+        var (statusCode, title) = MapException(exception, httpContext.RequestAborted.IsCancellationRequested);
         var rejection = exception as RejectedException;
 
         // A rejection is the application working as designed, so it is not an error to alert on.
@@ -52,10 +53,8 @@ public sealed class GlobalExceptionHandler(
         // is already taken, which record is missing — and the client shows it verbatim. Withholding
         // it outside development left the user a bare "Conflict" and no way to act on it.
         //
-        // Everything else keeps its generic title. Framework exceptions are withheld even when they
-        // map to a 4xx: EF Core and LINQ throw InvalidOperationException and friends with text that
-        // names entities, keys and internals, and the type alone cannot tell a service's rejection
-        // from one of those. That is why rejections have their own type.
+        // Everything else keeps its generic title: EF Core and LINQ throw InvalidOperationException and
+        // friends with text that names entities, keys and internals.
         if (rejection is not null || environment.IsDevelopment())
         {
             problemDetails.Detail = exception.Message;
@@ -86,22 +85,20 @@ public sealed class GlobalExceptionHandler(
     /// Maps an exception to its status and title.
     /// </summary>
     /// <remarks>
-    /// RejectedException is how command services refuse a request they understand, and its message
-    /// is authored as user-facing text. The framework types still map to the status they imply (a
-    /// KeyNotFoundException is a 404 whoever threw it) but are not trusted to carry a message fit
-    /// for the caller. Everything unmapped is a fault: the status is reported, the message is not.
+    /// RejectedException is how a service refuses a request it understands, and its message is
+    /// authored as user-facing text. Any other exception is a fault in this server and answers 500,
+    /// whatever its type suggests: an untranslatable LINQ query throws InvalidOperationException, and
+    /// calling that a 409 blames the caller and hides the fault from anything that watches for 5xx.
+    /// The two exceptions are a request ASP.NET Core could not read, and a caller who has gone away.
     /// </remarks>
-    private static (int StatusCode, string Title) MapException(Exception exception) => exception switch
+    private static (int StatusCode, string Title) MapException(Exception exception, bool callerIsGone) => exception switch
     {
         RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request"),
         RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden"),
         RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found"),
         RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict"),
-        ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request"),
-        UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Forbidden"),
-        KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
-        InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict"),
-        OperationCanceledException => (499, "Client Closed Request"),
+        BadHttpRequestException unreadable => (unreadable.StatusCode, ReasonPhrases.GetReasonPhrase(unreadable.StatusCode)),
+        OperationCanceledException when callerIsGone => (499, "Client Closed Request"),
         _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
     };
 }
