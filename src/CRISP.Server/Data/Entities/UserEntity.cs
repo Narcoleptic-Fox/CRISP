@@ -6,7 +6,7 @@ namespace CRISP.Server.Data.Entities;
 /// <summary>
 /// Represents the persisted form of an application user.
 /// </summary>
-public sealed class UserEntity : BaseEntity
+public sealed class UserEntity : BaseEntity, IAudited
 {
     /// <summary>
     /// Gets or sets the unique username.
