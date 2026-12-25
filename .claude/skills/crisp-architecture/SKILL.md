@@ -68,9 +68,8 @@ The high-judgment guardrails an agent gets wrong by default:
   existence). There is no domain `Validate()` / `ValidationResult`.
 - **Reject with `RejectedException.Invalid / Forbidden / NotFound / Conflict(message)`.** It is
   the only exception whose message reaches the client outside Development. Do not throw
-  `KeyNotFoundException` / `InvalidOperationException` for a user-facing rejection (they still map
-  to a status, but their message is withheld because EF and LINQ throw the same types with entity
-  and key names), and do not add exception subclasses.
+  `KeyNotFoundException` / `InvalidOperationException` for a user-facing rejection (they answer
+  500, because EF and LINQ throw the same types for faults), and do not add exception subclasses.
 - **Updates map `PUT /{id:guid}`** and send `command with { Id = id }`. `RouteIdBinder` has
   already put the route id on the command before validation; the body never repeats it.
 - **Never hand-set audit/soft-delete fields** (`CreatedBy`/`UpdatedOn`/`IsDeleted`/`SystemMessage`)

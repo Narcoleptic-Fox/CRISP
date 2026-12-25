@@ -22,7 +22,10 @@ namespace CRISP.Server.Tests.TestSupport;
 /// Hosts the real server in-process against the test database, with the seeded-user authentication
 /// scheme added in front of the production ones.
 /// </summary>
-public sealed class CrispServerApplicationFactory(string connectionString)
+public sealed class CrispServerApplicationFactory(
+    string connectionString,
+    IReadOnlyDictionary<string, string?>? settings = null
+)
     : WebApplicationFactory<Program>
 {
     /// <summary>
@@ -38,20 +41,22 @@ public sealed class CrispServerApplicationFactory(string connectionString)
     protected override IHost CreateHost(IHostBuilder builder)
     {
         builder.ConfigureHostConfiguration(configuration =>
-            configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:default"] = connectionString,
-                    ["Email:Provider"] = "None",
-                    ["ObjectStorage:Provider"] = "None",
-                    // The suite makes hundreds of requests a minute as a handful of users; the
-                    // production limits (50 global, 100 per user) trip mid-run against a fast database.
-                    // Rate limiting has its own unit tests; here it must stay out of the way.
-                    ["RateLimiting:GlobalPermitLimitPerMinute"] = "1000000",
-                    ["RateLimiting:AuthenticatedPermitLimitPerMinute"] = "1000000",
-                    ["RateLimiting:AnonymousPermitLimitPerMinute"] = "1000000",
-                }
-            )
+            configuration
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:default"] = connectionString,
+                        ["Email:Provider"] = "None",
+                        ["ObjectStorage:Provider"] = "None",
+                        // The suite makes hundreds of requests a minute as a handful of users; the
+                        // production limits (50 global, 100 per user) trip mid-run against a fast database.
+                        // Rate limiting has its own unit tests; here it must stay out of the way.
+                        ["RateLimiting:GlobalPermitLimitPerMinute"] = "1000000",
+                        ["RateLimiting:AuthenticatedPermitLimitPerMinute"] = "1000000",
+                        ["RateLimiting:AnonymousPermitLimitPerMinute"] = "1000000",
+                    }
+                )
+                .AddInMemoryCollection(settings)
         );
         return base.CreateHost(builder);
     }

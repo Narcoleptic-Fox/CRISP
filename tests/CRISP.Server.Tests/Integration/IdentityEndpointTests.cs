@@ -137,6 +137,20 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
         me.ShouldNotBeNull().Role.ShouldBe(Roles.Editor);
     }
 
+    // Entra sends the address the way the directory spells it, which need not match what an admin typed.
+    [Fact(Timeout = 120_000)]
+    public async Task ATokenWhoseEmailDiffersOnlyByCase_IsTheSameUser()
+    {
+        await fixture.ResetDatabaseAsync();
+        await fixture.SeedUserAsync(Roles.Viewer);
+        var client = fixture.CreateClient("Viewer@CRISP.test");
+
+        var me = await client.GetFromJsonAsync<User>("/api/v1/Users/me", Json, Ct);
+
+        me.ShouldNotBeNull().Email.ShouldBe("viewer@crisp.test");
+        (await client.GetAsync("/api/v1/Users/names", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Admin_CannotProvisionADuplicateEmail()
     {
@@ -162,6 +176,39 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
             .GetString()
             .ShouldBe("User with email 'admin@crisp.test' already exists.");
         fixture.DeclaredStatuses(nameof(CreateUser)).ShouldContain((int)HttpStatusCode.Conflict);
+    }
+
+    [Theory(Timeout = 120_000)]
+    [InlineData("other", "admin@crisp.test", "User with email 'admin@crisp.test' already exists.")]
+    [InlineData("admin", "other@crisp.test", "User with username 'admin' already exists.")]
+    public async Task Admin_CannotUpdateAUserToATakenIdentity(
+        string username,
+        string email,
+        string expected
+    )
+    {
+        await fixture.ResetDatabaseAsync();
+        var admin = fixture.CreateClient(await fixture.SeedUserAsync(Roles.Admin));
+        await fixture.SeedUserAsync(Roles.Viewer);
+        var users = await admin.GetFromJsonAsync<PagedResponse<User>>("/api/v1/Users", Json, Ct);
+        var viewer = users.ShouldNotBeNull().Items.Single(u => u.Role == Roles.Viewer);
+
+        var response = await admin.PutAsJsonAsync(
+            "/api/v1/Users",
+            new UpdateUser
+            {
+                Id = viewer.Id,
+                Username = username,
+                Email = email,
+                Role = Roles.Viewer,
+                IsActive = true,
+            },
+            Ct
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json, Ct);
+        problem.GetProperty("detail").GetString().ShouldBe(expected);
     }
 
     [Fact(Timeout = 120_000)]

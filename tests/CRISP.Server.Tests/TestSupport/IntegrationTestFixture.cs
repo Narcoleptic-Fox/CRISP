@@ -52,6 +52,10 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
         await _database.PrepareResetAsync(db, setupTimeout.Token);
     }
 
+    /// <summary>A second host on the same database, for a test that needs its own settings.</summary>
+    public CrispServerApplicationFactory CreateFactory(IReadOnlyDictionary<string, string?> settings) =>
+        new(_database.ConnectionString, settings);
+
     /// <summary>Wipes every table except the migration history.</summary>
     public async Task ResetDatabaseAsync()
     {

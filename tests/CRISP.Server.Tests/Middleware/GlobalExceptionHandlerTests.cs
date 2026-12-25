@@ -87,22 +87,22 @@ public class GlobalExceptionHandlerTests
         Detail(problem).ShouldBe("Item name is required.");
     }
 
-    // A framework exception still maps to the status it implies, but EF Core and LINQ throw the
-    // same types with text that names entities and keys, so its message is not trusted to be fit
-    // for the caller. The type cannot tell a service's rejection from one of those.
+    // Only a RejectedException blames the caller. EF Core and LINQ throw these types for faults of
+    // the server's own, and a 4xx would hide those from anything that watches for 5xx.
     [Theory]
-    [InlineData(typeof(ArgumentException), StatusCodes.Status400BadRequest)]
-    [InlineData(typeof(UnauthorizedAccessException), StatusCodes.Status403Forbidden)]
-    [InlineData(typeof(KeyNotFoundException), StatusCodes.Status404NotFound)]
-    [InlineData(typeof(InvalidOperationException), StatusCodes.Status409Conflict)]
-    public async Task FrameworkException_KeepsItsStatusButWithholdsItsMessageOutsideDevelopment(
-        Type exceptionType, int expectedStatus)
+    [InlineData(typeof(ArgumentException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(KeyNotFoundException))]
+    [InlineData(typeof(InvalidOperationException))]
+    [InlineData(typeof(OperationCanceledException))]
+    public async Task FrameworkException_IsAServerFault_AndWithholdsItsMessageOutsideDevelopment(
+        Type exceptionType)
     {
         var exception = (Exception)Activator.CreateInstance(exceptionType, "the reason")!;
 
         var problem = await Handle(exception, "Production");
 
-        problem.GetProperty("status").GetInt32().ShouldBe(expectedStatus);
+        problem.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status500InternalServerError);
         Detail(problem).ShouldBeNull();
     }
 
@@ -115,7 +115,7 @@ public class GlobalExceptionHandlerTests
                 "with the key value '{Id: 3f2a}' is already being tracked."),
             "Production");
 
-        problem.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status409Conflict);
+        problem.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status500InternalServerError);
         Detail(problem).ShouldBeNull();
     }
 
