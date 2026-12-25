@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace CRISP.Core.Items;
 
 /// <summary>
@@ -20,4 +22,22 @@ public sealed record GetItems : PagedQuery<Item>
     /// Gets a filter indicating whether active items should be matched.
     /// </summary>
     public bool? IsActive { get; init; }
+
+    /// <summary>
+    /// Converts the item filters and base paging values into a URL query string.
+    /// </summary>
+    /// <returns>A query string containing paging, sorting, and item filters.</returns>
+    public override string ToQueryString()
+    {
+        var builder = new StringBuilder(base.ToQueryString());
+
+        if (Name is not null)
+            builder.Append($"&name={Uri.EscapeDataString(Name)}");
+        if (Owner is not null)
+            builder.Append($"&owner={Uri.EscapeDataString(Owner)}");
+        if (IsActive is not null)
+            builder.Append($"&isActive={IsActive}");
+
+        return builder.ToString();
+    }
 }

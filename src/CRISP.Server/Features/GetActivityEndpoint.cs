@@ -1,4 +1,5 @@
 ﻿using CRISP.Core.Audit;
+using CRISP.Core.Extensions;
 using CRISP.Server.Data;
 using CRISP.Server.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -27,24 +28,21 @@ public static class GetActivityEndpoint
         return group;
     }
 
-    private const int defaultPageSize = 100;
     public static async Task<IResult> HandleAsync<TEntity>(
         Guid id,
         [FromServices] ApplicationDbContext db,
-        [FromQuery] int? page,
-        [FromQuery] int? pageSize,
+        [AsParameters] ActivityPage page,
         CancellationToken cancellationToken = default)
         where TEntity : BaseAuditableEntity
     {
         var entityType = typeof(TEntity).Name.Replace("Entity", "");
         var entities = from e in db.Set<SystemMessageEntity>().AsNoTracking()
                        where e.EntityType == entityType && e.EntityId == id
-                       orderby e.Timestamp descending
+                       orderby e.Timestamp descending, e.Id
                        select e;
 
         var messages = await entities.ProjectToSystemMessage()
-                               .Skip((page ?? 0) * (pageSize ?? defaultPageSize))
-                               .Take(pageSize ?? defaultPageSize)
+                               .ToPaged(page.Page, page.PageSize)
                                .ToListAsync(cancellationToken);
 
         return Results.Ok(messages);
