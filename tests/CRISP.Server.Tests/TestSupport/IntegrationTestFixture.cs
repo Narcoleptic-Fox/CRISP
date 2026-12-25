@@ -5,6 +5,8 @@ using CRISP.Server.Data;
 //#if (IncludeAuth)
 using CRISP.Server.Data.Entities;
 //#endif
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,6 +90,14 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
 //#endif
         return client;
     }
+
+    /// <summary>The status codes the named endpoint declares, which is what the OpenAPI document shows a caller.</summary>
+    public IReadOnlyList<int> DeclaredStatuses(string endpointName) =>
+        Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Single(endpoint => endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == endpointName)
+            .Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Select(response => response.StatusCode)
+            .ToList();
 
     public async ValueTask DisposeAsync()
     {

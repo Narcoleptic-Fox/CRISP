@@ -22,7 +22,7 @@ gets wrong by default.
 | **No mediator.** Inject the concrete contract (`ICreateService<CreateItem>`) and call `service.Send(...)`. | One indirection fewer, compile-time checked, no runtime dispatch table. |
 | **No automatic mapping.** `ToX()` and `ProjectToX()` by hand. | The queryable projection is what EF translates to SQL; a mapper hides what is loaded. |
 | **Two types per concept.** Core model is an immutable `record`; Server entity is a mutable `class`. | The model crosses the wire and is generated into TypeScript; the entity carries persistence state. |
-| **Validation is FluentValidation only**, run by the group-level endpoint filter. Handlers enforce only rules that need the database. | One place for shape rules; handlers stay about business. |
+| **Validation is FluentValidation only**, run around every command and query service and again at the REST edge. Handlers enforce only rules that need the database. | The rules hold whoever calls the service; handlers stay about business. |
 | **One `RejectedException`, no hierarchy.** Its message is the only one the client sees outside Development. | Framework exceptions carry entity and key names; a type cannot tell a rejection from a fault. |
 | **Never set audit or soft-delete fields by hand.** | `AuditLogInterceptor` and `SoftDeleteInterceptor` own them on `SaveChanges`. |
 | **Side effects go through the event bus**, not inline in the write handler. | The write commits; the reaction retries on its own. |
@@ -34,7 +34,7 @@ gets wrong by default.
 1. [Core contracts](/architecture/contracts/): the CQRS primitives every feature inherits from.
 2. [Anatomy of a vertical slice](/architecture/vertical-slice/): one feature end to end.
 3. [Models and entities](/architecture/models-and-entities/): the two-types rule and the interceptors.
-4. [Validation and errors](/architecture/validation-and-errors/): the filter, `RouteIdBinder`, `RejectedException`.
+4. [Validation and errors](/architecture/validation-and-errors/): the service wrapper, the filter, `RouteIdBinder`, `RejectedException`.
 5. [Events](/architecture/events/): the in-process bus.
 6. [Authentication](/architecture/authentication/), [Storage](/architecture/storage/), [Security headers](/architecture/security-headers/): the cross-cutting concerns.
 7. [Database providers](/architecture/database-providers/), [Client](/architecture/client/), [The template](/architecture/template/): the parts that vary by option.

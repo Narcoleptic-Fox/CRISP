@@ -51,13 +51,18 @@ public class GlobalExceptionHandlerTests
     [Fact]
     public async Task EveryRejection_CarriesItsStatusTitleAndMessage()
     {
-        foreach (var (rejection, status, title) in new (RejectedException, int, string)[]
+        var cases = new (RejectedException Rejection, int Status, string Title)[]
         {
-            (RejectedException.BadRequest("the reason"), StatusCodes.Status400BadRequest, "Bad Request"),
+            (RejectedException.Invalid("the reason"), StatusCodes.Status400BadRequest, "Bad Request"),
             (RejectedException.Forbidden("the reason"), StatusCodes.Status403Forbidden, "Forbidden"),
             (RejectedException.NotFound("the reason"), StatusCodes.Status404NotFound, "Not Found"),
             (RejectedException.Conflict("the reason"), StatusCodes.Status409Conflict, "Conflict"),
-        })
+        };
+
+        // A reason nobody maps would reach the caller as a 500, so a new one must be added here too.
+        cases.Select(c => c.Rejection.Reason).ShouldBe(Enum.GetValues<RejectionReason>(), ignoreOrder: true);
+
+        foreach (var (rejection, status, title) in cases)
         {
             var problem = await Handle(rejection, "Production");
 
@@ -65,6 +70,21 @@ public class GlobalExceptionHandlerTests
             problem.GetProperty("title").GetString().ShouldBe(title);
             Detail(problem).ShouldBe("the reason");
         }
+    }
+
+    // A service refuses an invalid request with the same per-property errors the endpoint filter
+    // returns, so the client's form reads one shape.
+    [Fact]
+    public async Task ValidationRejection_ListsTheMessagesForEachProperty()
+    {
+        var problem = await Handle(
+            RejectedException.Invalid(new Dictionary<string, string[]> { ["Name"] = ["Item name is required."] }),
+            "Production");
+
+        problem.GetProperty("status").GetInt32().ShouldBe(StatusCodes.Status400BadRequest);
+        problem.GetProperty("errors").GetProperty("Name").EnumerateArray().Single().GetString()
+            .ShouldBe("Item name is required.");
+        Detail(problem).ShouldBe("Item name is required.");
     }
 
     // A framework exception still maps to the status it implies, but EF Core and LINQ throw the
