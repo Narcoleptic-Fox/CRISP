@@ -35,8 +35,7 @@ public class ItemConfiguration : BaseAuditableConfiguration<ItemEntity>
         builder.Property(i => i.IsActive)
             .HasDefaultValue(true);
 
-        builder.HasIndex(i => i.Name)
-            .IsUnique();
+        DatabaseProvider.UniqueWhenNotDeleted(builder, nameof(ItemEntity.Name));
 
         builder.HasIndex(i => i.Owner);
 

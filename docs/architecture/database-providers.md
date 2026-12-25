@@ -30,6 +30,7 @@ Each `DatabaseProvider` exposes the same members:
 | `CreateConfigurator(connectionString)` | Called once at registration; MySQL probes `ServerVersion` here, once, rather than per context |
 | `ConfigureDesignTime(options)` | A fixed configuration so `dotnet ef migrations add` needs no running database |
 | `ObjectKeyColumn(property)` | MySQL needs `varchar(1024)` in `latin1` to fit a 1024-character key under its 3072-byte index limit; SQL Server needs `varchar` rather than `nvarchar` under its 1700-byte limit |
+| `UniqueWhenNotDeleted(builder, property)` | A unique index that ignores soft-deleted rows, so a deleted name can be used again. A filtered index on three providers; MySQL has none, so it indexes a generated column that is `NULL` once the row is deleted |
 | `ConfigureConventions(builder)` | SQLite stores `DateTimeOffset` as UTC ticks (below); the others do nothing |
 
 A generated solution receives exactly one provider folder and one `TestDatabase`. The template
