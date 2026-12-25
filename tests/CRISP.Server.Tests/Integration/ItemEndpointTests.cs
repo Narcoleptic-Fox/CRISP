@@ -404,6 +404,30 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
     }
 
     [Fact(Timeout = 120_000)]
+    public async Task LetterCase_DoesNotMatter_WhenSearchingOrNaming()
+    {
+        var client = await EditorAsync();
+        var id = await CreateAsync(client, "Wrench", owner: "Ann");
+
+        foreach (var query in new[] { "name=wREN", "owner=aNN" })
+        {
+            var page = await client.GetFromJsonAsync<PagedResponse<Item>>(
+                $"/api/v1/Items?{query}",
+                Json,
+                Ct
+            );
+            page.ShouldNotBeNull().Items.ShouldHaveSingleItem(query).Id.ShouldBe(id);
+        }
+
+        var duplicate = await client.PostAsJsonAsync(
+            "/api/v1/Items",
+            new CreateItem { Name = "WRENCH" },
+            Ct
+        );
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+    }
+
+    [Fact(Timeout = 120_000)]
     public async Task List_FiltersAndPages()
     {
         var client = await EditorAsync();
