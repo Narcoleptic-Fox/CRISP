@@ -72,10 +72,12 @@ internal sealed class UpdateUserService(
         if (entity is null)
             throw RejectedException.NotFound($"User with ID '{command.Id}' not found.");
 
-        if (await _users.AnyAsync(u => u.Id != command.Id && u.Username == command.Username, cancellationToken))
+        if (entity.Username != command.Username
+            && await _users.AnyAsync(u => u.Id != command.Id && u.Username == command.Username, cancellationToken))
             throw RejectedException.Conflict($"User with username '{command.Username}' already exists.");
 
-        if (await _users.AnyAsync(u => u.Id != command.Id && u.Email == command.Email, cancellationToken))
+        if (entity.Email != command.Email
+            && await _users.AnyAsync(u => u.Id != command.Id && u.Email == command.Email, cancellationToken))
             throw RejectedException.Conflict($"User with email '{command.Email}' already exists.");
 
         var previousUsername = entity.Username;
