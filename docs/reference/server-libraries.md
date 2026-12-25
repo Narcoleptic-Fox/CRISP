@@ -14,7 +14,7 @@ parent. Packages marked *option* appear only in solutions generated with that op
 
 | Package | Why |
 | --- | --- |
-| `FluentValidation` | The one validation mechanism. Rules are classes beside the command they validate, testable without a host, and run by the endpoint filter. Data annotations were rejected because they cannot express cross-field rules or rules that read configuration |
+| `FluentValidation` | The one validation mechanism. Rules are classes beside the command they validate, testable without a host, and run around every service and by the endpoint filter. Data annotations were rejected because they cannot express cross-field rules or rules that read configuration |
 | `TypeGen` | Generates the client's TypeScript from Core records at build time. Chosen over OpenAPI-driven generators because it works from the C# types directly, needs no running server, and the output is one interface per record with no client wrapper to maintain |
 
 ## CRISP.Server
@@ -49,7 +49,7 @@ parent. Packages marked *option* appear only in solutions generated with that op
 | --- | --- |
 | `AWSSDK.S3` | Presigned URLs, server-side copy and metadata for [file storage](/architecture/storage/). Also the client for any S3-compatible store (MinIO, R2) through `ServiceUrl` |
 | `AWSSDK.SimpleEmailV2` | The `Ses` email provider. The `Smtp` provider uses the framework's `SmtpClient` and needs nothing |
-| `FluentValidation.DependencyInjectionExtensions` | Registers every validator in Core by assembly scan so the endpoint filter can resolve them |
+| `FluentValidation.DependencyInjectionExtensions` | Registers every validator in Core by assembly scan so the service wrappers and the endpoint filter can resolve them |
 | `MimeTypes` | Extension to content-type lookup when presigning an upload, as a source-only package (`PrivateAssets=all`) so nothing ships at runtime |
 
 ## CRISP.Migrator

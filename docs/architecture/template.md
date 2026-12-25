@@ -80,6 +80,7 @@ generated Server suite against a real engine. The `ci-template.yml` workflow run
 `.nupkg`, checks that the package generates the same application as the checkout, and builds the
 generated Docker images.
 
-Anything that exists only for the template repository (this test project, that workflow, the
-template-only sections of the README) is excluded from generated output or guarded with the
+Anything that exists only for the template repository (this test project, that workflow, the docs
+site's `docmd.config.json`, root `package.json` and `assets/`, the template-only sections of the
+README) is excluded from generated output or guarded with the
 `IsTemplateRepository` symbol, which is always false in generated output.
