@@ -110,7 +110,7 @@ public class Program
         builder.Services.AddValidatorsFromAssemblies(assembliesToRegisterFrom);
         // The scan skips open generics. The container offers this one only for types that meet its
         // constraint, so it runs for every paged query and nothing else.
-        builder.Services.AddScoped(typeof(IValidator<>), typeof(PagedQueryValidator<>));
+        builder.Services.AddSingleton(typeof(IValidator<>), typeof(PagedQueryValidator<>));
 
         // 11. OPENAPI (with security scheme definitions)
         builder.Services.AddOpenApi(options =>
