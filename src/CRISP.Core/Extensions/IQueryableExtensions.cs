@@ -22,35 +22,11 @@ namespace CRISP.Core.Extensions
         /// </remarks>
         public static IQueryable<T> SortBy<T>(this IQueryable<T> source, string? propertyName, bool? descending = false) =>
             ((descending ?? Query.SortDescending)
-                ? source.OrderByDescending(ToLambda<T>(propertyName ?? Query.SortBy))
-                : source.OrderBy(ToLambda<T>(propertyName ?? Query.SortBy)))
+                ? source.OrderByDescending(ToLambda<T>(propertyName))
+                : source.OrderBy(ToLambda<T>(propertyName)))
             .ThenBy(ToLambda<T>(Query.SortBy));
 
-        /// <summary>
-        /// Sorts a queryable source in ascending order by a property name.
-        /// </summary>
-        /// <typeparam name="T">The type of element in the queryable source.</typeparam>
-        /// <param name="source">The queryable source to sort.</param>
-        /// <param name="propertyName">The property name to sort by.</param>
-        /// <returns>The queryable source ordered ascending by the selected property.</returns>
-        public static IQueryable<T> OrderBy<T>(this IQueryable<T> source, string propertyName)
-        {
-            return source.OrderBy(ToLambda<T>(propertyName));
-        }
-
-        /// <summary>
-        /// Sorts a queryable source in descending order by a property name.
-        /// </summary>
-        /// <typeparam name="T">The type of element in the queryable source.</typeparam>
-        /// <param name="source">The queryable source to sort.</param>
-        /// <param name="propertyName">The property name to sort by.</param>
-        /// <returns>The queryable source ordered descending by the selected property.</returns>
-        public static IQueryable<T> OrderByDescending<T>(this IQueryable<T> source, string propertyName)
-        {
-            return source.OrderByDescending(ToLambda<T>(propertyName));
-        }
-
-        private static Expression<Func<T, object>> ToLambda<T>(string propertyName)
+        private static Expression<Func<T, object>> ToLambda<T>(string? propertyName)
         {
             // The name comes from the caller. Anything that is not a sortable column of T, such as a
             // collection, falls back to the default the same way an unknown name does.
