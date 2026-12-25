@@ -53,6 +53,9 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
     }
 
     /// <summary>Wipes every table except the migration history.</summary>
+    public CrispServerApplicationFactory CreateFactory(IReadOnlyDictionary<string, string?> settings) =>
+        new(_database.ConnectionString, settings);
+
     public async Task ResetDatabaseAsync()
     {
         await using var scope = Factory.Services.CreateAsyncScope();

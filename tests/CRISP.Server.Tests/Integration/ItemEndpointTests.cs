@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
@@ -10,6 +11,8 @@ using CRISP.Core.Items;
 using CRISP.Core.Storage;
 using CRISP.Server.Common;
 using CRISP.Server.Tests.TestSupport;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CRISP.Server.Tests.Integration;
@@ -258,6 +261,32 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
 
     // The bug RouteIdBinder exists to stop: the body carries no id, the URL does. Before the binder
     // this was a 400 for a missing Id the caller had already supplied.
+    // The service refuses by throwing, so the status exists only after the exception handler has run.
+    [Fact(Timeout = 120_000)]
+    public async Task TheRequestLog_RecordsTheStatusTheCallerReceived()
+    {
+        var editor = await EditorAsync();
+        var log = new ConcurrentQueue<string>();
+        using var factory = fixture.Factory.WithWebHostBuilder(builder =>
+            builder.ConfigureLogging(logging => logging.AddProvider(new QueueLogger(log)))
+        );
+        var client = factory.CreateClient();
+        foreach (var header in editor.DefaultRequestHeaders)
+            client.DefaultRequestHeaders.Add(header.Key, header.Value);
+        var path = $"/api/v1/Items/{Guid.NewGuid()}";
+
+        (await client.GetAsync(path, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        // The line is written after the response has gone out, so it can trail the reply by a moment.
+        var line = $"Warning: HTTP GET {path} responded 404";
+        for (var wait = 0; wait < 50 && !log.Any(l => l.StartsWith(line)); wait++)
+            await Task.Delay(20, Ct);
+        var logged = log.Where(l => l.StartsWith(line)).ShouldHaveSingleItem();
+        //#if (IncludeAuth)
+        logged.ShouldContain("User: editor@crisp.test");
+        //#endif
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Update_TakesTheIdFromTheRoute_NotTheBody()
     {
