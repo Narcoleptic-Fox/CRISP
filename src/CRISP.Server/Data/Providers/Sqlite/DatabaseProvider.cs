@@ -1,3 +1,4 @@
+using CRISP.Server.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,6 +33,16 @@ public static class DatabaseProvider
     /// <summary>The column for an object-storage key, which sits in a unique index.</summary>
     public static PropertyBuilder<string> ObjectKeyColumn(PropertyBuilder<string> property) =>
         property.HasMaxLength(1024);
+
+    /// <summary>
+    /// Makes a column unique among the records that are not soft-deleted, so a deleted record's value
+    /// can be used again.
+    /// </summary>
+    public static void UniqueWhenNotDeleted<TEntity>(EntityTypeBuilder<TEntity> builder, string propertyName)
+        where TEntity : BaseAuditableEntity
+    {
+        builder.HasIndex(propertyName).IsUnique().HasFilter("\"IsDeleted\" = 0");
+    }
 
     /// <summary>
     /// Model-wide conventions this provider needs.

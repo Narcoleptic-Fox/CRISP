@@ -57,7 +57,41 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
             {
                 entry.State = EntityState.Modified;
                 entry.Entity.IsDeleted = true;
+                KeepOwnedRows(entry);
             }
         }
+    }
+
+    /// <summary>
+    /// Takes back the cascade EF Core applied to the owned rows of a record that is staying.
+    /// </summary>
+    /// <remarks>
+    /// Removing an owner marks everything it owns (stored files, settings) as deleted as well.
+    /// Turning only the owner into an update would still erase those rows, so a restored record
+    /// would come back without its files. Owned rows can own rows themselves, hence the recursion.
+    /// </remarks>
+    private static void KeepOwnedRows(EntityEntry owner)
+    {
+        foreach (EntityEntry owned in owner.Context.ChangeTracker.Entries().ToList())
+        {
+            if (owned.State != EntityState.Deleted || !IsOwnedBy(owned, owner))
+                continue;
+
+            owned.State = EntityState.Unchanged;
+            KeepOwnedRows(owned);
+        }
+    }
+
+    private static bool IsOwnedBy(EntityEntry owned, EntityEntry owner)
+    {
+        var ownership = owned.Metadata.FindOwnership();
+        if (ownership is null || !ownership.PrincipalEntityType.IsAssignableFrom(owner.Metadata))
+            return false;
+
+        return ownership.Properties
+            .Zip(ownership.PrincipalKey.Properties)
+            .All(pair => Equals(
+                owned.Property(pair.First.Name).OriginalValue,
+                owner.Property(pair.Second.Name).CurrentValue));
     }
 }
