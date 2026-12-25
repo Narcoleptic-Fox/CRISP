@@ -62,7 +62,8 @@ hand. Two `SaveChangesInterceptor`s do it automatically:
   the current user (`IHttpContextAccessor`, falling back to `"System"`), and writes a
   `SystemMessageEntity` audit-log row describing the Added/Modified/Deleted/Archived/Restored
   change (with per-property diffs for modifications).
-- **`SoftDeleteInterceptor`** — converts an EF `Remove` into a soft delete (sets `IsDeleted`).
+- **`SoftDeleteInterceptor`** — converts an EF `Remove` into a soft delete (sets `IsDeleted`)
+  and keeps the rows the record owns, such as its files, so it can be restored whole.
   A global query filter then hides soft-deleted rows from normal queries.
 
 So a delete handler just calls `_items.Remove(entity)` + `SaveChangesAsync`; the row is
@@ -86,7 +87,7 @@ public class ItemConfiguration : BaseAuditableConfiguration<ItemEntity>
         builder.Property(i => i.Description).HasMaxLength(1000);
         builder.Property(i => i.Owner).HasMaxLength(100);
         builder.Property(i => i.IsActive).HasDefaultValue(true);
-        builder.HasIndex(i => i.Name).IsUnique();
+        DatabaseProvider.UniqueWhenNotDeleted(builder, nameof(ItemEntity.Name));
         builder.HasIndex(i => i.Owner);
 
         builder.OwnsMany(i => i.Files, fileBuilder =>

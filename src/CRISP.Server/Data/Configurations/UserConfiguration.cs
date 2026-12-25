@@ -21,12 +21,12 @@ public sealed class UserConfiguration : BaseConfiguration<UserEntity>
 
         builder.ToTable(nameof(User).Pluralize());
 
-        builder.Property(u => u.Username)
+        DatabaseProvider.IgnoreCase(builder.Property(u => u.Username)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(100));
 
-        builder.Property(u => u.Email)
-            .IsRequired();
+        DatabaseProvider.IgnoreCase(builder.Property(u => u.Email)
+            .IsRequired());
 
         builder.Property(u => u.Role)
             .IsRequired();

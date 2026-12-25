@@ -1,3 +1,4 @@
+using CRISP.Server.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -36,6 +37,28 @@ public static class DatabaseProvider
     /// </remarks>
     public static PropertyBuilder<string> ObjectKeyColumn(PropertyBuilder<string> property) =>
         property.HasMaxLength(1024).IsUnicode(false);
+
+    /// <summary>
+    /// Makes a text column ignore letter case when it is compared, searched, sorted and kept unique.
+    /// </summary>
+    /// <remarks>Nothing to do: SQL Server's default collations already ignore case.</remarks>
+    public static PropertyBuilder IgnoreCase(PropertyBuilder property) =>
+        property;
+
+    /// <summary>Model-level setup this provider needs (none here).</summary>
+    public static void ConfigureModel(ModelBuilder modelBuilder)
+    {
+    }
+
+    /// <summary>
+    /// Makes a column unique among the records that are not soft-deleted, so a deleted record's value
+    /// can be used again.
+    /// </summary>
+    public static void UniqueWhenNotDeleted<TEntity>(EntityTypeBuilder<TEntity> builder, string propertyName)
+        where TEntity : BaseAuditableEntity
+    {
+        builder.HasIndex(propertyName).IsUnique().HasFilter("[IsDeleted] = 0");
+    }
 
     /// <summary>Model-wide conventions this provider needs. None here.</summary>
     public static void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

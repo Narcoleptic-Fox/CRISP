@@ -18,7 +18,7 @@ src/CRISP.Server/Data/Providers/
   Postgres/DatabaseProvider.cs     (default)
   MySql/DatabaseProvider.cs
   SqlServer/DatabaseProvider.cs
-  Sqlite/DatabaseProvider.cs  + SqliteForeignKeyInterceptor.cs
+  Sqlite/DatabaseProvider.cs  + SqliteForeignKeyInterceptor.cs, SqliteTextSearchInterceptor.cs
 tests/CRISP.Server.Tests/TestSupport/Providers/<Provider>/TestDatabase.cs
 ```
 
@@ -30,6 +30,9 @@ Each `DatabaseProvider` exposes the same members:
 | `CreateConfigurator(connectionString)` | Called once at registration; MySQL probes `ServerVersion` here, once, rather than per context |
 | `ConfigureDesignTime(options)` | A fixed configuration so `dotnet ef migrations add` needs no running database |
 | `ObjectKeyColumn(property)` | MySQL needs `varchar(1024)` in `latin1` to fit a 1024-character key under its 3072-byte index limit; SQL Server needs `varchar` rather than `nvarchar` under its 1700-byte limit |
+| `IgnoreCase(property)` | A text column that ignores letter case when compared, searched, sorted or kept unique. PostgreSQL uses `citext`; SQLite uses `NOCASE` and `SqliteTextSearchInterceptor`; MySQL and SQL Server do it by default |
+| `ConfigureModel(builder)` | PostgreSQL declares the `citext` extension; the others do nothing |
+| `UniqueWhenNotDeleted(builder, property)` | A unique index that ignores soft-deleted rows, so a deleted name can be used again. A filtered index on three providers; MySQL has none, so it indexes a generated column that is `NULL` once the row is deleted |
 | `ConfigureConventions(builder)` | SQLite stores `DateTimeOffset` as UTC ticks (below); the others do nothing |
 
 A generated solution receives exactly one provider folder and one `TestDatabase`. The template
@@ -49,6 +52,16 @@ dotnet ef migrations add InitialCreate --project src/CRISP.Server --startup-proj
 The design-time factory uses `DatabaseProvider.ConfigureDesignTime`, so this needs no database.
 The integration fixture refuses to run when no migrations exist and prints the command above rather
 than silently `EnsureCreated`-ing a schema no deploy will ever see.
+
+## Upgrading a PostgreSQL database to case-insensitive columns
+
+The `IgnoreLetterCase` migration turns user names, emails, item names and owners into `citext`.
+Two things to check before running it on a database with data:
+
+- The migrating user must be allowed to create the `citext` extension. It is a trusted extension
+  since PostgreSQL 13, so `CREATE` on the database is enough.
+- Rows that differ only by case (`Wrench` and `wrench`) make the unique index fail and the
+  migration roll back. Rename or merge them first.
 
 ## SQLite differences
 
