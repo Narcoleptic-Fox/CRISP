@@ -12,8 +12,6 @@ using CRISP.Core.Storage;
 using CRISP.Server.Data;
 using CRISP.Server.Data.Entities;
 using CRISP.Server.Common;
-using CRISP.Server.Data;
-using CRISP.Server.Data.Entities;
 using CRISP.Server.Tests.TestSupport;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
