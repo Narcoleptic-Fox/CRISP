@@ -4,6 +4,7 @@ using Asp.Versioning;
 using Humanizer;
 using CRISP.Server.Authorization;
 using CRISP.Server.Common;
+using CRISP.Server.Data.Entities;
 using CRISP.Server.Features;
 
 namespace CRISP.Server.Features.Identity;
@@ -61,6 +62,7 @@ public class IdentityFeature : IFeature
         GetCurrentEndpoint.Map(authenticated);
         DeleteUserEndpoint.Map(admin);
         GetUserNamesEndpoint.Map(read);
+        GetActivityEndpoint.Map<UserEntity>(admin);
 
         // User Settings — any authenticated user manages their OWN settings (target resolved from
         // the token, not the request body; see UpdateUserSettingsService).
