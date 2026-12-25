@@ -1,3 +1,4 @@
+using CRISP.Server.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -50,6 +51,24 @@ public static class DatabaseProvider
     /// </remarks>
     public static PropertyBuilder<string> ObjectKeyColumn(PropertyBuilder<string> property) =>
         property.HasMaxLength(1024).HasColumnType("varchar(1024)").HasCharSet("latin1");
+
+    /// <summary>
+    /// Makes a column unique among the records that are not soft-deleted, so a deleted record's value
+    /// can be used again.
+    /// </summary>
+    /// <remarks>
+    /// MySQL has no filtered indexes. It does allow any number of NULLs in a unique index, so the
+    /// index sits on a generated column that holds the value and turns NULL once the row is deleted.
+    /// </remarks>
+    public static void UniqueWhenNotDeleted<TEntity>(EntityTypeBuilder<TEntity> builder, string propertyName)
+        where TEntity : BaseAuditableEntity
+    {
+        var liveColumn = $"Live{propertyName}";
+        builder.Property<string>(liveColumn)
+            .HasMaxLength(builder.Metadata.FindProperty(propertyName)?.GetMaxLength() ?? 255)
+            .HasComputedColumnSql($"IF(`IsDeleted`, NULL, `{propertyName}`)", stored: true);
+        builder.HasIndex(liveColumn).IsUnique();
+    }
 
     /// <summary>Model-wide conventions this provider needs. None here.</summary>
     public static void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

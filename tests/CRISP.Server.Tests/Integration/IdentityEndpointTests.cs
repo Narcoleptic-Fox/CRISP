@@ -164,6 +164,39 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
         fixture.DeclaredStatuses(nameof(CreateUser)).ShouldContain((int)HttpStatusCode.Conflict);
     }
 
+    [Theory(Timeout = 120_000)]
+    [InlineData("other", "admin@crisp.test", "User with email 'admin@crisp.test' already exists.")]
+    [InlineData("admin", "other@crisp.test", "User with username 'admin' already exists.")]
+    public async Task Admin_CannotUpdateAUserToATakenIdentity(
+        string username,
+        string email,
+        string expected
+    )
+    {
+        await fixture.ResetDatabaseAsync();
+        var admin = fixture.CreateClient(await fixture.SeedUserAsync(Roles.Admin));
+        await fixture.SeedUserAsync(Roles.Viewer);
+        var users = await admin.GetFromJsonAsync<PagedResponse<User>>("/api/v1/Users", Json, Ct);
+        var viewer = users.ShouldNotBeNull().Items.Single(u => u.Role == Roles.Viewer);
+
+        var response = await admin.PutAsJsonAsync(
+            "/api/v1/Users",
+            new UpdateUser
+            {
+                Id = viewer.Id,
+                Username = username,
+                Email = email,
+                Role = Roles.Viewer,
+                IsActive = true,
+            },
+            Ct
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json, Ct);
+        problem.GetProperty("detail").GetString().ShouldBe(expected);
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Admin_CanListUsersPaged()
     {

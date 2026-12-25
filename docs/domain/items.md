@@ -49,7 +49,7 @@ With `--auth none` every row above reads "anyone".
 | --- | --- | --- |
 | Name is required and at most 100 characters | `CreateItemValidator`, `UpdateItemValidator` | `400` validation problem, per field |
 | Description at most 1000, Owner at most 100 | the same validators | `400` validation problem |
-| Name is unique | the create and update services, against the database | `409 Conflict`, "Item with name 'X' already exists." |
+| Name is unique among items that are not deleted | the create and update services, against the database | `409 Conflict`, "Item with name 'X' already exists." |
 | The item must exist | read, update and delete services | `404 Not Found`, "Item with ID 'X' not found." |
 | A deleted item is gone | soft-delete query filter | It disappears from every list and read; the row stays |
 | The id in the route is the id | `RouteIdBinder` in the validation filter | A body id is ignored; the route wins |
@@ -79,8 +79,8 @@ sequenceDiagram
 - Renaming publishes `ItemRenamedEvent`. The sample handler only logs; a real area would notify,
   re-index or synchronise. Handlers run after the write has committed and retry on failure
   (`Events:MaxAttempts`, default 3), so a failing side effect never fails the user's request.
-- Deleting is a soft delete. The row keeps its data and its audit trail and is filtered out of
-  queries.
+- Deleting is a soft delete. The row keeps its data, its files and its audit trail and is filtered
+  out of queries. Its name is free for a new item.
 
 ## Where it lives
 
