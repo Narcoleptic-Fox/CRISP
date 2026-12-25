@@ -1,7 +1,5 @@
 //#if (IncludeAuth)
 using CRISP.Server.Authentication;
-//#endif
-//#if (IncludeAuth)
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 //#endif

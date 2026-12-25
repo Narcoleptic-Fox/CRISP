@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using CRISP.Core.Audit;
 using CRISP.Core.Common;
 //#if (IncludeAuth)
 using CRISP.Core.Identity;
@@ -375,7 +374,7 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         //#if (IncludeAuth)
         actor = "editor@crisp.test";
         //#endif
-        (await ActivityAsync(client, id)).ShouldBe(
+        (await IntegrationTestFixture.ActivityAsync(client, $"/api/v1/Items/{id}", Ct)).ShouldBe(
             [$"{actor} Modified Item with\nName: 'Wrench' → 'Torque wrench'", $"{actor} Added Item"]
         );
     }
@@ -390,7 +389,7 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         await client.PutAsJsonAsync($"/api/v1/Items/{id}", new UpdateItem { Name = "Spanner", IsActive = true }, Ct);
         await SetArchivedAsync(id, archived: false);
 
-        var activity = await ActivityAsync(client, id);
+        var activity = await IntegrationTestFixture.ActivityAsync(client, $"/api/v1/Items/{id}", Ct);
 
         activity.Count.ShouldBe(4);
         activity[0].ShouldBe("System Restored Item");
@@ -407,12 +406,6 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         item.IsArchived = archived;
         item.Name = name ?? item.Name;
         await db.SaveChangesAsync(Ct);
-    }
-
-    private static async Task<List<string>> ActivityAsync(HttpClient client, Guid id)
-    {
-        var messages = await client.GetFromJsonAsync<List<SystemMessage>>($"/api/v1/Items/{id}/activity", Json, Ct);
-        return [.. messages.ShouldNotBeNull().Select(m => string.Join("\n", m.Content))];
     }
 
     // Delete is a soft delete: the row stays, the query filter hides it, the API says 404.
