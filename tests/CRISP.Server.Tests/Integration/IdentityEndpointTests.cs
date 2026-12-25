@@ -161,6 +161,7 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
             .GetProperty("detail")
             .GetString()
             .ShouldBe("User with email 'admin@crisp.test' already exists.");
+        fixture.DeclaredStatuses(nameof(CreateUser)).ShouldContain((int)HttpStatusCode.Conflict);
     }
 
     [Theory(Timeout = 120_000)]

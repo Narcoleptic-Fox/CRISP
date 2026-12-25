@@ -43,7 +43,7 @@ CRISP/
 | Database | EF Core 10 on PostgreSQL by default (MySQL, SQL Server and SQLite selectable); one `DatabaseProvider` class per provider holds every difference; the server never migrates at startup |
 | Authentication | Entra ID JWT bearer **and** API key, selected per request; roles Viewer / Editor / Admin enriched from the Users table. `--auth none` removes all of it for internal tools |
 | Errors | Handlers throw `RejectedException.NotFound(...)` etc.; `GlobalExceptionHandler` maps it to RFC 7807 with the message intact. Framework exceptions map to a status but their message stays development-only |
-| Validation | FluentValidation, run by a group-level endpoint filter; route ids are copied onto the command before validation (`RouteIdBinder`) |
+| Validation | FluentValidation, run around every command and query service and by a group-level endpoint filter; route ids are copied onto the command before validation (`RouteIdBinder`) |
 | Events | In-process bounded channel + background worker, fresh DI scope per event, retry with backoff |
 | Audit | `AuditLogInterceptor` stamps Created/Updated fields and writes per-entity activity rows; `SoftDeleteInterceptor` turns deletes into flags |
 | Files | Presigned-URL upload/download against S3-compatible storage; user-scoped scratch keys; `None` provider for local work |
@@ -55,8 +55,8 @@ CRISP/
 `Item` is the slice to copy: `src/CRISP.Core/Items/` (contracts + validators),
 `src/CRISP.Server/Features/Items/` (one file per operation, endpoint and service together),
 `ItemEntity` + `ItemConfiguration`, `ItemEvents` + `ItemRenamedLogger`, and its tests in both test
-projects. Adding a feature means copying it and renaming; the docs site (`npm run docs:dev` at the
-root, or `docs/` as plain Markdown) has the pattern in full.
+projects. Adding a feature means copying it and renaming; `docs/` has the pattern
+in full.
 <!--#endif-->
 
 ## Running locally
@@ -102,6 +102,7 @@ way they are.
 ```bash
 dotnet test --project tests/CRISP.Template.Tests/CRISP.Template.Tests.csproj
 dotnet pack CRISP.Templates.csproj -c Release -o artifacts
+npm ci && npm run docs:dev    # this repository's docs site; generated applications get docs/ as Markdown only
 ```
 <!--#endif-->
 
