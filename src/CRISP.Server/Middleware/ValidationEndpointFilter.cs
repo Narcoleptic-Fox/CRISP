@@ -1,5 +1,5 @@
+using CRISP.Server.Common;
 using FluentValidation;
-using FluentValidation.Results;
 
 namespace CRISP.Server.Middleware;
 
@@ -20,10 +20,6 @@ public sealed class ValidationEndpointFilter<T> : IEndpointFilter where T : clas
         EndpointFilterInvocationContext context,
         EndpointFilterDelegate next)
     {
-        var validator = context.HttpContext.RequestServices.GetService<IValidator<T>>();
-        if (validator is null)
-            return await next(context);
-
         // Find the argument of type T in the endpoint parameters
         var argument = context.Arguments.OfType<T>().FirstOrDefault();
         if (argument is null)
@@ -33,17 +29,12 @@ public sealed class ValidationEndpointFilter<T> : IEndpointFilter where T : clas
         // whether a caller has to repeat the id in the body.
         RouteIdBinder.Bind(argument, context.HttpContext.Request.RouteValues!);
 
-        var result = await validator.ValidateAsync(argument);
-        if (result.IsValid)
-            return await next(context);
+        var errors = await RequestValidation.FindErrorsAsync(
+            argument,
+            context.HttpContext.RequestServices.GetServices<IValidator<T>>(),
+            context.HttpContext.RequestAborted);
 
-        var errors = result.Errors
-            .GroupBy(e => e.PropertyName)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(e => e.ErrorMessage).ToArray());
-
-        return Results.ValidationProblem(errors);
+        return errors.Count == 0 ? await next(context) : Results.ValidationProblem(errors);
     }
 }
 
@@ -86,31 +77,25 @@ public sealed class ValidationEndpointFilter : IEndpointFilter
                 RouteIdBinder.Bind(argument, context.HttpContext.Request.RouteValues!);
         }
 
-        var validators = context.Arguments.SelectMany(a =>
+        var errors = new Dictionary<string, string[]>();
+        foreach (var argument in context.Arguments)
         {
-            if (a is null)
-                return [];
-            Type validatorGenericType = typeof(IValidator<>).MakeGenericType(a.GetType());
-            var validators = _serviceProvider.GetServices(validatorGenericType) as IEnumerable<IValidator>;
-            if (validators is null)
-                return [];
-            Type contextGenericType = typeof(ValidationContext<>).MakeGenericType(a.GetType());
-            var validationContext = Activator.CreateInstance(contextGenericType, a) as IValidationContext;
-            return validators.Select<IValidator, (IValidator Validator, IValidationContext? Context)>(v => new() { Validator = v, Context = validationContext });
-        }) ?? [];
+            if (argument is null)
+                continue;
 
-        if (!validators.Any())
+            var validators = _serviceProvider
+                .GetServices(typeof(IValidator<>).MakeGenericType(argument.GetType()))
+                .Cast<IValidator>();
+
+            foreach (var (property, messages) in await RequestValidation.FindErrorsAsync(
+                argument, validators, context.HttpContext.RequestAborted))
+            {
+                errors[property] = errors.TryGetValue(property, out var earlier) ? [.. earlier, .. messages] : messages;
+            }
+        }
+
+        if (errors.Count == 0)
             return await next(context);
-
-        ValidationResult[] results = await Task.WhenAll(validators.Select(v => v.Validator.ValidateAsync(v.Context, context.HttpContext.RequestAborted)));
-        if (results.All(r => r.IsValid))
-            return await next(context);
-
-        var errors = results.SelectMany(r => r.Errors)
-            .GroupBy(e => e.PropertyName)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(e => e.ErrorMessage).ToArray());
 
         return Results.ValidationProblem(errors);
     }

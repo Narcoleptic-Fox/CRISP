@@ -74,7 +74,8 @@ public static class CreateItemEndpoint
             .WithName(nameof(CreateItem))
             .Produces<Guid>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         return group;
     }
 
@@ -97,7 +98,7 @@ internal sealed class CreateItemService(ApplicationDbContext db, ILogger<CreateI
 
     public async ValueTask<Guid> Send(CreateItem command, CancellationToken cancellationToken = default)
     {
-        // FluentValidation already ran in the endpoint filter; this is *business* validation.
+        // FluentValidation already ran around this service; this is *business* validation.
         if (await _items.AnyAsync(i => i.Name == command.Name, cancellationToken))
             throw RejectedException.Conflict($"Item with name '{command.Name}' already exists."); // → 409
 
