@@ -7,7 +7,10 @@ using CRISP.Core.Common;
 using CRISP.Core.Identity;
 //#endif
 using CRISP.Core.Items;
+using CRISP.Core.Storage;
+using CRISP.Server.Common;
 using CRISP.Server.Tests.TestSupport;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CRISP.Server.Tests.Integration;
 
@@ -181,6 +184,42 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         problem.GetProperty("errors").TryGetProperty("Name", out _).ShouldBeTrue();
     }
 
+    // The endpoint filter is only REST's early check. A worker, an event handler or another service
+    // resolves the contract directly, and must meet the same rules.
+    [Fact(Timeout = 120_000)]
+    public async Task Create_CalledWithoutARequest_IsStillValidated()
+    {
+        var client = await EditorAsync();
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ICreateService<CreateItem>>();
+
+        var rejection = await Should.ThrowAsync<RejectedException>(async () =>
+            await service.Send(new CreateItem { Name = "" }, Ct)
+        );
+
+        rejection.Errors.Keys.ShouldBe(["Name"]);
+        var page = await client.GetFromJsonAsync<PagedResponse<Item>>("/api/v1/Items", Json, Ct);
+        page.ShouldNotBeNull().TotalCount.ShouldBe(0);
+    }
+
+    // Presigning a file goes straight to object storage with no command service in between, so the
+    // endpoint filter is the only thing that validates it.
+    [Fact(Timeout = 120_000)]
+    public async Task Upload_WithNoEntityType_IsAValidationProblem()
+    {
+        var client = await EditorAsync();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/Storage/upload",
+            new CreatePresignedUploadUrl { EntityType = "" },
+            Ct
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Json, Ct);
+        problem.GetProperty("errors").TryGetProperty("EntityType", out _).ShouldBeTrue();
+    }
+
     // A uniqueness rule needs the database, so it is enforced in the service and reported as a
     // RejectedException. Its message is the point: the caller is told which name is taken.
     [Fact(Timeout = 120_000)]
@@ -201,6 +240,7 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
             .GetProperty("detail")
             .GetString()
             .ShouldBe("Item with name 'Wrench' already exists.");
+        fixture.DeclaredStatuses(nameof(CreateItem)).ShouldContain((int)HttpStatusCode.Conflict);
     }
 
     [Fact(Timeout = 120_000)]
@@ -282,6 +322,7 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        fixture.DeclaredStatuses(nameof(UpdateItem)).ShouldContain((int)HttpStatusCode.Conflict);
     }
 
     // The activity feed is written by the audit interceptor on SaveChanges, not by the handler, and

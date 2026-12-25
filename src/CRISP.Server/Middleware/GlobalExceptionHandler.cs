@@ -26,10 +26,18 @@ public sealed class GlobalExceptionHandler(
     {
         var (statusCode, title, isExpected) = MapException(exception);
 
-        logger.LogError(exception,
-            "Unhandled exception {ExceptionType}: {Message}",
-            exception.GetType().Name,
-            exception.Message);
+        // A rejection is the application working as designed, so it is not an error to alert on.
+        if (exception is RejectedException refused)
+        {
+            logger.LogInformation("Request rejected as {Reason}: {Message}", refused.Reason, refused.Message);
+        }
+        else
+        {
+            logger.LogError(exception,
+                "Unhandled exception {ExceptionType}: {Message}",
+                exception.GetType().Name,
+                exception.Message);
+        }
 
         var problemDetails = new ProblemDetails
         {
@@ -50,6 +58,13 @@ public sealed class GlobalExceptionHandler(
         if (isExpected || environment.IsDevelopment())
         {
             problemDetails.Detail = exception.Message;
+        }
+
+        // The same per-property shape the endpoint filter returns, so a client reads one format
+        // whether the filter or the service refused the request.
+        if (exception is RejectedException { Errors.Count: > 0 } invalid)
+        {
+            problemDetails.Extensions["errors"] = invalid.Errors;
         }
 
         // Stack traces stay development-only regardless: they describe the server, never the request.
@@ -77,7 +92,10 @@ public sealed class GlobalExceptionHandler(
     /// </remarks>
     private static (int StatusCode, string Title, bool IsExpected) MapException(Exception exception) => exception switch
     {
-        RejectedException rejected => (rejected.StatusCode, rejected.Title, true),
+        RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request", true),
+        RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden", true),
+        RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found", true),
+        RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict", true),
         ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request", false),
         UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Forbidden", false),
         KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found", false),
