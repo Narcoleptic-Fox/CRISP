@@ -1,6 +1,7 @@
 using CRISP.Server.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace CRISP.Server.Middleware;
 
@@ -24,12 +25,13 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var (statusCode, title, isExpected) = MapException(exception, httpContext.RequestAborted.IsCancellationRequested);
+        var (statusCode, title) = MapException(exception, httpContext.RequestAborted.IsCancellationRequested);
+        var rejection = exception as RejectedException;
 
         // A rejection is the application working as designed, so it is not an error to alert on.
-        if (exception is RejectedException refused)
+        if (rejection is not null)
         {
-            logger.LogInformation("Request rejected as {Reason}: {Message}", refused.Reason, refused.Message);
+            logger.LogInformation("Request rejected as {Reason}: {Message}", rejection.Reason, rejection.Message);
         }
         else
         {
@@ -53,16 +55,16 @@ public sealed class GlobalExceptionHandler(
         //
         // Everything else keeps its generic title: EF Core and LINQ throw InvalidOperationException and
         // friends with text that names entities, keys and internals.
-        if (isExpected || environment.IsDevelopment())
+        if (rejection is not null || environment.IsDevelopment())
         {
             problemDetails.Detail = exception.Message;
         }
 
         // The same per-property shape the endpoint filter returns, so a client reads one format
         // whether the filter or the service refused the request.
-        if (exception is RejectedException { Errors.Count: > 0 } invalid)
+        if (rejection is { Errors.Count: > 0 })
         {
-            problemDetails.Extensions["errors"] = invalid.Errors;
+            problemDetails.Extensions["errors"] = rejection.Errors;
         }
 
         // Stack traces stay development-only regardless: they describe the server, never the request.
@@ -80,7 +82,7 @@ public sealed class GlobalExceptionHandler(
     }
 
     /// <summary>
-    /// Maps an exception to its status, title, and whether its message is fit to return.
+    /// Maps an exception to its status and title.
     /// </summary>
     /// <remarks>
     /// RejectedException is how a service refuses a request it understands, and its message is
@@ -89,14 +91,14 @@ public sealed class GlobalExceptionHandler(
     /// calling that a 409 blames the caller and hides the fault from anything that watches for 5xx.
     /// The two exceptions are a request ASP.NET Core could not read, and a caller who has gone away.
     /// </remarks>
-    private static (int StatusCode, string Title, bool IsExpected) MapException(Exception exception, bool callerIsGone) => exception switch
+    private static (int StatusCode, string Title) MapException(Exception exception, bool callerIsGone) => exception switch
     {
-        RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request", true),
-        RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden", true),
-        RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found", true),
-        RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict", true),
-        BadHttpRequestException unreadable => (unreadable.StatusCode, "Bad Request", false),
-        OperationCanceledException when callerIsGone => (499, "Client Closed Request", false),
-        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred", false),
+        RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request"),
+        RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden"),
+        RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found"),
+        RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict"),
+        BadHttpRequestException unreadable => (unreadable.StatusCode, ReasonPhrases.GetReasonPhrase(unreadable.StatusCode)),
+        OperationCanceledException when callerIsGone => (499, "Client Closed Request"),
+        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
     };
 }

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using CRISP.Server.Tests.TestSupport;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CRISP.Server.Tests.Integration;
 
@@ -70,7 +71,7 @@ public sealed class PipelineTests(IntegrationTestFixture fixture)
         script.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
     }
 
-    private static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> WithSpa(
+    private static WebApplicationFactory<Program> WithSpa(
         CrispServerApplicationFactory factory
     )
     {
