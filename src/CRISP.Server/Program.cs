@@ -144,15 +144,6 @@ public class Program
 
         var app = builder.Build();
 
-        // DEFAULTS
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
-
-        // No app.MapStaticAssets() here on purpose: the SPA is built by Vite and copied into
-        // wwwroot/ by the Dockerfile, so it is never part of this project's compile-time static
-        // web assets and no endpoints manifest is generated. Adding MapStaticAssets throws at
-        // startup: "static resources manifest file ... was not found". UseStaticFiles above
-        // serves the built SPA; MapFallbackToFile below hands client-side routes to index.html.
         // MIDDLEWARE PIPELINE (order matters!)
         // Per Microsoft docs: https://learn.microsoft.com/aspnet/core/fundamentals/middleware#middleware-order
         // 0. Forwarded headers (first, so everything below sees the real client address rather than
@@ -163,16 +154,12 @@ public class Program
         // 1. Correlation ID (outermost - ensures trace ID is set before anything else)
         app.UseCorrelationId();
 
-        // 2. Exception handling (catches everything downstream)
-        app.UseExceptionHandler();
-        app.UseStatusCodePages();
-
-        // 3. Response compression (before most middleware so responses are compressed)
+        // 2. Response compression (before anything that writes a body, the SPA's files included)
         app.UseResponseCompression();
 
         if (app.Environment.IsDevelopment())
         {
-            // 4. HTTPS redirection
+            // 3. HTTPS redirection
             app.UseHttpsRedirection();
         }
         else
@@ -180,19 +167,32 @@ public class Program
             app.UseHsts();
         }
 
-        // 5. Security headers (early - applies to all responses including errors)
+        // 4. Security headers (early - applies to all responses including errors and static files)
         app.UseSecurityHeaders();
 
-        // 6. CORS (must be before auth, after routing)
+        // 5. The built SPA
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+
+        // No app.MapStaticAssets() here on purpose: the SPA is built by Vite and copied into
+        // wwwroot/ by the Dockerfile, so it is never part of this project's compile-time static
+        // web assets and no endpoints manifest is generated. Adding MapStaticAssets throws at
+        // startup: "static resources manifest file ... was not found". UseStaticFiles above
+        // serves the built SPA; MapFallbackToFile below hands client-side routes to index.html.
+
+        // 6. Request logging, then exception handling. The log reads the status once the response is
+        //    decided, so it has to sit outside the handler that turns an exception into a status.
+        app.UseRequestLogging();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+
+        // 7. CORS (must be before auth, after routing)
         app.UseCors(CorsPolicyName);
 
-        // 7. Authentication (establishes identity)
+        // 8. Authentication (establishes identity)
 //#if (IncludeAuth)
         app.UseAuthentication();
 //#endif
-
-        // 8. Request logging (after auth so user identity is available)
-        app.UseRequestLogging();
 
         // 9. Rate limiting (after auth so we can partition by user identity)
         app.UseRateLimiter();
@@ -208,13 +208,15 @@ public class Program
         // 12. ENDPOINTS (versioned under /api/v{version})
         app.MapFeatures();
 
-        // Unauthenticated health check
+        // Unauthenticated health checks. The orchestrator restarts what does not answer, so a burst of
+        // anonymous traffic must not be able to use up their allowance.
         app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Timestamp = DateTime.UtcNow }))
             .WithTags("Diagnostics")
             .AllowAnonymous()
-            .WithName("HealthCheck");
+            .WithName("HealthCheck")
+            .DisableRateLimiting();
 
-        app.MapHealthChecks("/healthz").AllowAnonymous();
+        app.MapHealthChecks("/healthz").AllowAnonymous().DisableRateLimiting();
 //#if (UseAspire)
         app.MapDefaultEndpoints();
 //#endif
@@ -226,7 +228,13 @@ public class Program
             app.MapOpenApi();
         }
 
-        app.MapFallbackToFile("/index.html");
+        // An address under /api that matches no endpoint is a mistake to report, not a page to show.
+        app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound))
+            .WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]))
+            .ExcludeFromDescription();
+
+        // Loading a page never carries a token, so counting it would throttle everyone behind one address.
+        app.MapFallbackToFile("/index.html").DisableRateLimiting();
 
         app.Run();
     }

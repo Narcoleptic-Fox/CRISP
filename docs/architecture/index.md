@@ -46,15 +46,19 @@ order matters twice: once when services are registered, once when middleware run
 
 ```mermaid
 flowchart TB
-    FH[UseForwardedHeaders] --> CID[UseCorrelationId] --> EX[UseExceptionHandler] --> RC[UseResponseCompression]
-    RC --> HS[HTTPS / HSTS] --> SH[UseSecurityHeaders] --> CORS[UseCors] --> AN[UseAuthentication]
-    AN --> RL2[UseRequestLogging] --> RL[UseRateLimiter] --> AZ[UseAuthorization] --> OC[UseOutputCache]
-    OC --> MF["MapFeatures()"] --> H[health endpoints] --> FB["MapFallbackToFile(index.html)"]
+    FH[UseForwardedHeaders] --> CID[UseCorrelationId] --> RC[UseResponseCompression] --> HS[HTTPS / HSTS]
+    HS --> SH[UseSecurityHeaders] --> SF[UseStaticFiles] --> RL2[UseRequestLogging] --> EX[UseExceptionHandler]
+    EX --> CORS[UseCors] --> AN[UseAuthentication] --> RL[UseRateLimiter] --> AZ[UseAuthorization] --> OC[UseOutputCache]
+    OC --> MF["MapFeatures()"] --> H[health endpoints] --> NF["404 for unknown /api"] --> FB["MapFallbackToFile(index.html)"]
 ```
 
 Forwarded headers run first so every later component sees the real client address. Authentication
 runs before the rate limiter so the limiter can exempt authenticated callers. Authorization runs
 after the limiter so an anonymous flood is refused by the cheaper component.
+
+Request logging sits outside the exception handler, because a refused request has no status until
+that handler has run. Compression and the security headers come before the static files, so the
+SPA's scripts get both.
 
 Registration order: database, authentication, authorization, rate limiting, CORS, exception handling
 (`AddProblemDetails` and `AddExceptionHandler<GlobalExceptionHandler>`), supporting services

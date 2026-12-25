@@ -27,9 +27,9 @@ public enum RejectionReason
 /// This is the one exception type handlers throw on purpose, and the only one whose
 /// <see cref="Exception.Message"/> the <c>GlobalExceptionHandler</c> returns to the client outside
 /// development. Framework exceptions (<see cref="InvalidOperationException"/>,
-/// <see cref="KeyNotFoundException"/> and friends) still map to a status code, but their messages
-/// are withheld in deployed environments: EF Core and LINQ throw the same types with text that
-/// names entities, keys and internals, and an exception type cannot tell the two apart.
+/// <see cref="KeyNotFoundException"/> and friends) are faults and answer 500 with the message
+/// withheld: EF Core and LINQ throw the same types with text that names entities, keys and
+/// internals, and an exception type cannot tell a rejection from one of those.
 /// </para>
 /// <para>
 /// There is deliberately no hierarchy and no HTTP status. Use the factories, which cover the four
