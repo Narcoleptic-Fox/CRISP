@@ -9,10 +9,13 @@ using CRISP.Core.Identity;
 //#endif
 using CRISP.Core.Items;
 using CRISP.Core.Storage;
+using CRISP.Server.Data;
+using CRISP.Server.Data.Entities;
 using CRISP.Server.Common;
 using CRISP.Server.Tests.TestSupport;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CRISP.Server.Tests.Integration;
@@ -408,6 +411,88 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         page.ShouldNotBeNull();
         page.TotalCount.ShouldBe(1);
         page.Items.Single().Name.ShouldBe("Hammer");
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task Delete_KeepsTheRowAndItsFiles()
+    {
+        var client = await EditorAsync();
+        var id = await CreateAsync(client, "Wrench");
+        var upload = await client.PostAsJsonAsync(
+            "/api/v1/Storage/upload",
+            new CreatePresignedUploadUrl
+            {
+                EntityType = "Item",
+                EntityId = id,
+                OriginalFileName = "manual.pdf",
+                ContentType = "application/pdf",
+                SizeBytes = 5,
+            },
+            Ct
+        );
+        upload.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await client.DeleteAsync($"/api/v1/Items/{id}", Ct);
+
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.Set<ItemEntity>().IgnoreQueryFilters().SingleAsync(i => i.Id == id, Ct);
+        item.IsDeleted.ShouldBeTrue();
+        item.Files.ShouldHaveSingleItem().OriginalFileName.ShouldBe("manual.pdf");
+    }
+
+    // Deleting twice under one name also proves that two deleted rows may share it.
+    [Fact(Timeout = 120_000)]
+    public async Task Delete_FreesTheNameForANewItem()
+    {
+        var client = await EditorAsync();
+        for (var round = 0; round < 2; round++)
+        {
+            var id = await CreateAsync(client, "Wrench");
+            (await client.DeleteAsync($"/api/v1/Items/{id}", Ct)).StatusCode.ShouldBe(
+                HttpStatusCode.NoContent
+            );
+        }
+
+        await CreateAsync(client, "Wrench");
+    }
+
+    // The service checks first, but only the index holds when two requests race past that check.
+    [Fact(Timeout = 120_000)]
+    public async Task TheDatabase_RefusesTwoLiveItemsWithOneName()
+    {
+        var client = await EditorAsync();
+        await CreateAsync(client, "Wrench");
+
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Add(new ItemEntity { Name = "Wrench", IsActive = true });
+
+        await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task LetterCase_DoesNotMatter_WhenSearchingOrNaming()
+    {
+        var client = await EditorAsync();
+        var id = await CreateAsync(client, "Wrench", owner: "Ann");
+
+        foreach (var query in new[] { "name=wREN", "owner=aNN" })
+        {
+            var page = await client.GetFromJsonAsync<PagedResponse<Item>>(
+                $"/api/v1/Items?{query}",
+                Json,
+                Ct
+            );
+            page.ShouldNotBeNull().Items.ShouldHaveSingleItem(query).Id.ShouldBe(id);
+        }
+
+        var duplicate = await client.PostAsJsonAsync(
+            "/api/v1/Items",
+            new CreateItem { Name = "WRENCH" },
+            Ct
+        );
+        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact(Timeout = 120_000)]
