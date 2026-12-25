@@ -1,5 +1,6 @@
 using CRISP.Core.Common;
 using CRISP.Server.Common;
+using CRISP.Server.Tests.TestSupport;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,12 +21,12 @@ public sealed class ServiceValidationTests
         register(services);
         services.AddServiceValidation();
         // After the services on purpose: Program registers validators after the features.
-        services.AddScoped<IValidator<Do>, DoValidator>();
+        services.AddScoped<IValidator<Do>, NameValidator<Do>>();
         services.AddScoped<IValidator<Do>, SecondDoValidator>();
-        services.AddScoped<IValidator<Ask>, AskValidator>();
-        services.AddScoped<IValidator<Make>, MakeValidator>();
-        services.AddScoped<IValidator<Change>, ChangeValidator>();
-        services.AddScoped<IValidator<Find>, FindValidator>();
+        services.AddScoped<IValidator<Ask>, NameValidator<Ask>>();
+        services.AddScoped<IValidator<Make>, NameValidator<Make>>();
+        services.AddScoped<IValidator<Change>, NameValidator<Change>>();
+        services.AddScoped<IValidator<Find>, NameValidator<Find>>();
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
@@ -97,8 +98,8 @@ public sealed class ServiceValidationTests
     public async Task AKeyedService_KeepsItsKeyAndIsValidated()
     {
         await using var provider = Build(services => services
-            .AddKeyedScoped<IQueryService<Find, string>>("a", (_, key) => new Named((string)key!))
-            .AddKeyedScoped<IQueryService<Find, string>>("b", (_, key) => new Named((string)key!)));
+            .AddKeyedScoped<IQueryService<Find, string>>("a", (_, key) => new FixedQueryService<Find, string>((string)key!))
+            .AddKeyedScoped<IQueryService<Find, string>>("b", (_, key) => new FixedQueryService<Find, string>((string)key!)));
         await using var scope = provider.CreateAsyncScope();
 
         var a = scope.ServiceProvider.GetRequiredKeyedService<IQueryService<Find, string>>("a");
@@ -150,11 +151,16 @@ public sealed class ServiceValidationTests
             .Message.ShouldContain("skip validation");
     }
 
-    public sealed record Do(string Name) : ICommand;
-    public sealed record Ask(string Name) : ICommand<string>;
-    public sealed record Make(string Name) : CreateCommand;
-    public sealed record Change(string Name) : ModifyCommand;
-    public sealed record Find(string Name) : IQuery<string>;
+    public interface INamed
+    {
+        string Name { get; }
+    }
+
+    public sealed record Do(string Name) : ICommand, INamed;
+    public sealed record Ask(string Name) : ICommand<string>, INamed;
+    public sealed record Make(string Name) : CreateCommand, INamed;
+    public sealed record Change(string Name) : ModifyCommand, INamed;
+    public sealed record Find(string Name) : IQuery<string>, INamed;
     public sealed record Unchecked : ICommand;
 
     public interface IOwnContract : ICommandService<Unchecked>;
@@ -183,43 +189,19 @@ public sealed class ServiceValidationTests
         }
     }
 
-    private sealed class Named(string name) : IQueryService<Find, string>
-    {
-        public ValueTask<string> Send(Find query, CancellationToken cancellationToken = default) => ValueTask.FromResult(name);
-    }
-
     private sealed class UncheckedHandler : IOwnContract
     {
         public ValueTask Send(Unchecked command, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
     }
 
-    private sealed class DoValidator : AbstractValidator<Do>
+    private sealed class NameValidator<T> : AbstractValidator<T>
+        where T : INamed
     {
-        public DoValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
+        public NameValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
     }
 
     private sealed class SecondDoValidator : AbstractValidator<Do>
     {
         public SecondDoValidator() => RuleFor(x => x.Name).Matches("^[A-Za-z]+$").WithMessage("Name must be a word.");
-    }
-
-    private sealed class AskValidator : AbstractValidator<Ask>
-    {
-        public AskValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
-    }
-
-    private sealed class MakeValidator : AbstractValidator<Make>
-    {
-        public MakeValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
-    }
-
-    private sealed class ChangeValidator : AbstractValidator<Change>
-    {
-        public ChangeValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
-    }
-
-    private sealed class FindValidator : AbstractValidator<Find>
-    {
-        public FindValidator() => RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required.");
     }
 }

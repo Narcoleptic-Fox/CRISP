@@ -41,24 +41,23 @@ public sealed class CrispServerApplicationFactory(
     protected override IHost CreateHost(IHostBuilder builder)
     {
         builder.ConfigureHostConfiguration(configuration =>
-        {
-            configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["ConnectionStrings:default"] = connectionString,
-                    ["Email:Provider"] = "None",
-                    ["ObjectStorage:Provider"] = "None",
-                    // The suite makes hundreds of requests a minute as a handful of users; the
-                    // production limits (50 global, 100 per user) trip mid-run against a fast database.
-                    // Rate limiting has its own unit tests; here it must stay out of the way.
-                    ["RateLimiting:GlobalPermitLimitPerMinute"] = "1000000",
-                    ["RateLimiting:AuthenticatedPermitLimitPerMinute"] = "1000000",
-                    ["RateLimiting:AnonymousPermitLimitPerMinute"] = "1000000",
-                }
-            );
-            if (settings is not null)
-                configuration.AddInMemoryCollection(settings);
-        });
+            configuration
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["ConnectionStrings:default"] = connectionString,
+                        ["Email:Provider"] = "None",
+                        ["ObjectStorage:Provider"] = "None",
+                        // The suite makes hundreds of requests a minute as a handful of users; the
+                        // production limits (50 global, 100 per user) trip mid-run against a fast database.
+                        // Rate limiting has its own unit tests; here it must stay out of the way.
+                        ["RateLimiting:GlobalPermitLimitPerMinute"] = "1000000",
+                        ["RateLimiting:AuthenticatedPermitLimitPerMinute"] = "1000000",
+                        ["RateLimiting:AnonymousPermitLimitPerMinute"] = "1000000",
+                    }
+                )
+                .AddInMemoryCollection(settings)
+        );
         return base.CreateHost(builder);
     }
 

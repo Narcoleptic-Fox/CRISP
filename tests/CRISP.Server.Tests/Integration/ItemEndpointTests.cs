@@ -259,8 +259,6 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         problem.GetProperty("detail").GetString().ShouldBe($"Item with ID '{id}' not found.");
     }
 
-    // The bug RouteIdBinder exists to stop: the body carries no id, the URL does. Before the binder
-    // this was a 400 for a missing Id the caller had already supplied.
     // The service refuses by throwing, so the status exists only after the exception handler has run.
     [Fact(Timeout = 120_000)]
     public async Task TheRequestLog_RecordsTheStatusTheCallerReceived()
@@ -287,6 +285,8 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         //#endif
     }
 
+    // The bug RouteIdBinder exists to stop: the body carries no id, the URL does. Before the binder
+    // this was a 400 for a missing Id the caller had already supplied.
     [Fact(Timeout = 120_000)]
     public async Task Update_TakesTheIdFromTheRoute_NotTheBody()
     {
