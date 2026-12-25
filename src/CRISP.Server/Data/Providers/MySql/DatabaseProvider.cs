@@ -53,6 +53,18 @@ public static class DatabaseProvider
         property.HasMaxLength(1024).HasColumnType("varchar(1024)").HasCharSet("latin1");
 
     /// <summary>
+    /// Makes a text column ignore letter case when it is compared, searched, sorted and kept unique.
+    /// </summary>
+    /// <remarks>Nothing to do: MySQL's default collations already ignore case.</remarks>
+    public static PropertyBuilder IgnoreCase(PropertyBuilder property) =>
+        property;
+
+    /// <summary>Model-level setup this provider needs (none here).</summary>
+    public static void ConfigureModel(ModelBuilder modelBuilder)
+    {
+    }
+
+    /// <summary>
     /// Makes a column unique among the records that are not soft-deleted, so a deleted record's value
     /// can be used again.
     /// </summary>
