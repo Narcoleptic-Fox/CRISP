@@ -53,7 +53,7 @@ namespace CRISP.Core.Common
     /// filtering, and archival status options. It includes sensible defaults and helper methods
     /// to retrieve effective values when properties are not explicitly set.
     /// </remarks>
-    public abstract record PagedQuery<TResponse> : IQuery<PagedResponse<TResponse>>
+    public abstract record PagedQuery<TResponse> : IQuery<PagedResponse<TResponse>>, IPagedQuery
         where TResponse : BaseModel
     {
         /// <summary>
@@ -92,9 +92,13 @@ namespace CRISP.Core.Common
         /// Gets or sets a collection of specific entity identifiers to include in the results.
         /// </summary>
         /// <value>
-        /// A nullable enumerable of entity identifiers to filter by. If <c>null</c>, no ID filtering is applied.
+        /// The entity identifiers to filter by. If <c>null</c> or empty, no ID filtering is applied.
         /// </value>
-        public IEnumerable<Guid>? Ids { get; set; }
+        /// <remarks>
+        /// An array on purpose. ASP.NET Core reads an array from the query string (<c>ids=a&amp;ids=b</c>),
+        /// but takes an <c>IEnumerable</c> for a service and fills it with an empty list.
+        /// </remarks>
+        public Guid[]? Ids { get; set; }
 
         /// <summary>
         /// Gets the effective page number, falling back to the system default when no page was supplied.
@@ -118,18 +122,30 @@ namespace CRISP.Core.Common
             builder.Append($"?page={Page ?? Query.Page}&pageSize={PageSize ?? Query.PageSize}");
             if (!string.IsNullOrEmpty(SortBy))
             {
-                builder.Append($"&sortBy={SortBy}");
+                builder.Append($"&sortBy={Uri.EscapeDataString(SortBy)}");
             }
             if (SortDescending is not null)
             {
                 builder.Append($"&sortDescending={SortDescending}");
             }
-            if (Ids is not null && Ids.Any())
+            foreach (var id in Ids ?? [])
             {
-                builder.Append($"&ids={string.Join(',', Ids)}");
+                builder.Append($"&ids={id}");
             }
             return builder.ToString();
         }
+    }
+
+    /// <summary>
+    /// A query that returns one page of its results. <see cref="PagedQueryValidator{TQuery}"/> bounds it.
+    /// </summary>
+    public interface IPagedQuery
+    {
+        /// <summary>Gets the zero-based page number, or <c>null</c> for the first page.</summary>
+        int? Page { get; }
+
+        /// <summary>Gets the number of items per page, or <c>null</c> for the default.</summary>
+        int? PageSize { get; }
     }
 
     /// <summary>

@@ -130,7 +130,8 @@ internal sealed class GetItemsService(ApplicationDbContext db) : IQueryService<G
 }
 ```
 
-`SortBy` and `ToPaged` are shared `IQueryable` extensions in `Core/Extensions`. List queries
-use `AsNoTracking()`.
+`SortBy` and `ToPaged` are shared `IQueryable` extensions in `Core/Extensions`. `SortBy` orders equal
+values by id, so paging shows every row exactly once, and treats a name it cannot sort by as the
+default. List queries use `AsNoTracking()`.
 
 Source: `src/CRISP.Server/Data/Entities/ItemEntity.cs`, `src/CRISP.Server/Data/Configurations/ItemConfiguration.cs`.
