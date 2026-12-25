@@ -125,10 +125,15 @@ public sealed class TemplateSmokeTests : IDisposable
             );
         }
 
-        // Design entries are template history; the section index and the docs tooling ship.
+        // Design entries are template history; the section index ships.
         File.Exists(Path.Combine(output, "docs", "design", "2026-09-12-production-consolidation.md")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "docs", "design", "index.md")).ShouldBeTrue();
-        File.Exists(Path.Combine(output, "tools", "docs", "nav-gen.mjs")).ShouldBeTrue();
+        // The docs site belongs to the template repository: a generated project gets docs/ as Markdown
+        // and none of the docmd tooling, so it takes no dependency on docmd or docmd-kit.
+        foreach (var file in new[] { "docmd.config.json", "package.json", "package-lock.json" })
+            File.Exists(Path.Combine(output, file)).ShouldBeFalse($"docs site file leaked: {file}");
+        Directory.Exists(Path.Combine(output, "assets")).ShouldBeFalse();
+        Directory.Exists(Path.Combine(output, "tools")).ShouldBeFalse();
         Directory.Exists(Path.Combine(output, "site")).ShouldBeFalse();
         File.Exists(Path.Combine(output, ".github", "workflows", "docs.yml")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "CRISP.Templates.csproj")).ShouldBeFalse();
