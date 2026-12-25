@@ -31,7 +31,8 @@ public static class CreateItemEndpoint
 //#endif
         .Produces<Guid>(StatusCodes.Status201Created)
         .ProducesValidationProblem()
-        .ProducesProblem(StatusCodes.Status400BadRequest);
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
         return group;
     }

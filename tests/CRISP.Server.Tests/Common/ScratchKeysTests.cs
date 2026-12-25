@@ -64,7 +64,7 @@ public class ScratchKeysTests
         // Normalization throws rather than quietly resolving, so a traversal attempt is a bad
         // request rather than a key that silently means something else.
         Should.Throw<RejectedException>(() => ScratchKeys.BelongTo(key, Owner))
-            .StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+            .Reason.ShouldBe(RejectionReason.Invalid);
     }
 
     // Leading and duplicated separators normalize away, so the same key written loosely is still

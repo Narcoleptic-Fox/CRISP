@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using CRISP.Server.Common;
 using CRISP.Server.Middleware;
 using System.Reflection;
 
@@ -10,7 +11,8 @@ namespace CRISP.Server.Features;
 public static class FeatureExtensions
 {
     /// <summary>
-    /// Registers discovered feature modules with the application service collection.
+    /// Registers discovered feature modules with the application service collection, then puts
+    /// validation around every command and query service they registered.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
     /// <param name="assemblies">Optional assemblies to scan for feature modules.</param>
@@ -23,6 +25,8 @@ public static class FeatureExtensions
         {
             module.AddFeature(services);
         }
+
+        services.AddServiceValidation();
     }
 
     /// <summary>
