@@ -149,15 +149,15 @@ plan are therefore already done on that branch. What it still lacks:
 | 2   | `SystemMessage.Timestamp` + split content      | yes                                                                                                                                                                                                                                   |                                                                                                                                 |
 | 3   | Self-signed TLS on ALB leg                     | yes                                                                                                                                                                                                                                   |                                                                                                                                 |
 | 4   | `MapStaticAssets()` removed                    | yes                                                                                                                                                                                                                                   | Comment was copied from Charlie and still talks about "both SPAs" and `UseClientApps`; rewrite it                               |
-| 5   | Output caching                                 | **done** 6020b3b                                                                                                                                                                                                                      | `app.UseOutputCache()` present, `builder.Services.AddOutputCache()` **missing**. Throws at startup. The branch was never booted |
+| 5   | Output caching                                 | **done** 543344d                                                                                                                                                                                                                      | `app.UseOutputCache()` present, `builder.Services.AddOutputCache()` **missing**. Throws at startup. The branch was never booted |
 | 6   | `IQueryableExtensions` namespace               | yes                                                                                                                                                                                                                                   |                                                                                                                                 |
-| 7   | `GlobalExceptionHandler.IsExpected`            | **done** 66dcae2, then **revised**: only `RejectedException` messages are returned; framework types keep their status but `Detail` is dev-only (EF/LINQ throw the same types with entity and key names). Decision B, Brock 2026-09-12 |                                                                                                                                 |
-| 8   | `RouteIdBinder`                                | **done** e88cbc6                                                                                                                                                                                                                      |                                                                                                                                 |
-| 9   | `AuditLogInterceptor.Describe()`               | **done** b6544fa                                                                                                                                                                                                                      |                                                                                                                                 |
-| 10  | `SecurityHeadersMiddleware` rebuild            | **done** 609382b                                                                                                                                                                                                                      | has `camera=(self)` + `'wasm-unsafe-eval'` only; no storage-origin derivation, no `worker-src`, no `Csp:ConnectSources`         |
-| 11  | Rate limiter exempts authenticated             | **done** f006dee                                                                                                                                                                                                                      |                                                                                                                                 |
-| 12  | `AddForwardedHeaders`                          | **done** 4496c38                                                                                                                                                                                                                      |                                                                                                                                 |
-| 13  | `IObjectStorage` Copy/Metadata + `ScratchKeys` | **done** 68451ef                                                                                                                                                                                                                      | `DownloadAsync` only                                                                                                            |
+| 7   | `GlobalExceptionHandler.IsExpected`            | **done** 57f36c2, then **revised**: only `RejectedException` messages are returned; framework types keep their status but `Detail` is dev-only (EF/LINQ throw the same types with entity and key names). Decision B, Brock 2026-09-12 |                                                                                                                                 |
+| 8   | `RouteIdBinder`                                | **done** 3ed439f                                                                                                                                                                                                                      |                                                                                                                                 |
+| 9   | `AuditLogInterceptor.Describe()`               | **done** 1d41530                                                                                                                                                                                                                      |                                                                                                                                 |
+| 10  | `SecurityHeadersMiddleware` rebuild            | **done** bc6d134                                                                                                                                                                                                                      | has `camera=(self)` + `'wasm-unsafe-eval'` only; no storage-origin derivation, no `worker-src`, no `Csp:ConnectSources`         |
+| 11  | Rate limiter exempts authenticated             | **done** 96ac32e                                                                                                                                                                                                                      |                                                                                                                                 |
+| 12  | `AddForwardedHeaders`                          | **done** 18b228e                                                                                                                                                                                                                      |                                                                                                                                 |
+| 13  | `IObjectStorage` Copy/Metadata + `ScratchKeys` | **done** 9fd8761                                                                                                                                                                                                                      | `DownloadAsync` only                                                                                                            |
 | 14  | `ValidateOnStart()` on options                 | yes                                                                                                                                                                                                                                   | Email, Events, Storage                                                                                                          |
 | 15  | Permission claim format                        | n/a                                                                                                                                                                                                                                   | Branch has coarse `Role` only, no `Permissions` enum; the char-packing is gone with it                                          |
 | 16  | `BaseStateMachine`                             | no                                                                                                                                                                                                                                    |                                                                                                                                 |
@@ -185,34 +185,34 @@ Branch off `origin/modernization_update`, not `master`. `master`'s `src/` is the
 shape and is superseded; its `templates/`, `docs/`, `.editorconfig`, `Directory.Build.props` and
 today's `tests/CRISP.Server.Tests` are what gets carried forward.
 
-1. **Boot it.** ✅ 2026-09-12 (`8629610`..`2cf6167`). `dotnet build` + `dotnet run` the branch as-is. Fix `AddOutputCache()` (#5) and
+1. **Boot it.** ✅ 2026-09-12 (`0604cb4`..`55e3e53`). `dotnet build` + `dotnet run` the branch as-is. Fix `AddOutputCache()` (#5) and
    anything else that only shows up when it runs. A branch that has never started is a comment.
-2. **Restore the sample slice** ✅ `b2355e5` as `Item` from Alpha (it is the one the skill documents)
+2. **Restore the sample slice** ✅ `cb506d1` as `Item` from Alpha (it is the one the skill documents)
    and re-add `Features/Audit`. Decide `GetActivityEndpoint` vs `GetMessagesEndpoint`; keep one.
 3. **Apply the remaining section 3 findings** ✅ 2026-09-12 (#16 and #17 still pending behind options), one commit each, each with a test that fails
    when the fix is reverted: #7, #8, #9, #10 (full), #11, #12, #13. #16 and #17 go behind
    options.
-4. **Add `Migrator`** ✅ `304432b` and `ApplicationDbContextFactory` from Alpha. Regenerate
+4. **Add `Migrator`** ✅ `9dc35e8` and `ApplicationDbContextFactory` from Alpha. Regenerate
    migrations for the chosen default provider.
-5. **Add `Server.Tests`** ✅ `21c45b4` (21 integration + 97 unit; the 55 in-memory tests were not
+5. **Add `Server.Tests`** ✅ `a9ea09e` (21 integration + 97 unit; the 55 in-memory tests were not
    ported file-by-file: their Todo/Identity behaviour is covered by the new Item/Identity suites
    against MySQL, and the authz/eventing tests went with the code they tested) on the production stack (`IntegrationTestFixture` +
    `ServerApplicationFactory` + `FakeServices` from Alpha/Charlie, Testcontainers + Respawn).
    Port the 55 in-memory tests from `feat/authz-eventing-tests` where they still apply
    (Identity and Todo→Item endpoint tests; drop the `PermissionAuthorizationHandler` and
    `LocalEventDispatcher` tests with the code they tested).
-6. **Bring `templates/CRISP/` back** ✅ `7e861f4`, but not as a mirror: the repository root is the template content. Options shipped: `--frontend react|none`, `--skip-restore`. `--include-sample`, `--database`, `--auth`, `--aspire` deliberately not offered (see section 9). Originally: regenerated from the new `src/` shape.
+6. **Bring `templates/CRISP/` back** ✅ `509b259`, but not as a mirror: the repository root is the template content. Options shipped: `--frontend react|none`, `--skip-restore`. `--include-sample`, `--database`, `--auth`, `--aspire` deliberately not offered (see section 9). Originally: regenerated from the new `src/` shape.
    `template.json` options: `--database postgres|mysql|sqlserver|sqlite`,
    `--auth entra|identity|none`, `--aspire` (default off, adds AppHost + ServiceDefaults back),
    `--include-sample`. Drop `--frontend blazor`, `--redis`. `TemplateSmokeTests` must instantiate
    every option combination and build it.
-7. **Carry forward from `master`** ✅ `eb704c4` `f889779` (docs were rewritten rather than carried, see step 8; CI replaced): `docs/`, `.editorconfig`, `Directory.Build.props`,
+7. **Carry forward from `master`** ✅ `a040f03` `5c5a984` (docs were rewritten rather than carried, see step 8; CI replaced): `docs/`, `.editorconfig`, `Directory.Build.props`,
    `CRISP.Templates.csproj`, the `.github/workflows/ci-cd.yml` .NET 10 bump. Carry forward from
    the branch: `.gitattributes`, `.dockerignore`.
-8. **Bring the private `crisp-architecture` skill into the repo** ✅ `1d6ea69` (`.claude/skills/`; its `templates/` copy dropped, it points at `docs/` and `src/`) and
+8. **Bring the private `crisp-architecture` skill into the repo** ✅ `bff2caa` (`.claude/skills/`; its `templates/` copy dropped, it points at `docs/` and `src/`) and
    point its `templates/` at the real files so the skill cannot drift from the code. Same for
    the private best-practices page → `docs/`.
-9. **Version bumps** ✅ `12c2fca` (EF Core 10.0.11 + Microting in `7899e16`): `Asp.Versioning.Http` 10.2.2, `Microsoft.Identity.Web`
+9. **Version bumps** ✅ `46362e7` (EF Core 10.0.11 + Microting in `60b44bb`): `Asp.Versioning.Http` 10.2.2, `Microsoft.Identity.Web`
    4.14.2, `AWSSDK.*` 4.0.102.x, `Testcontainers.MySql` 4.14.0, `xunit.v3.mtp-v2` 4.0.0,
    `Humanizer.Core` 3.0.10, `Microting.EntityFrameworkCore.MySql` 10.0.10 (replacing Pomelo
    9.0.0), OpenTelemetry 1.17.0.
@@ -229,8 +229,8 @@ today's `tests/CRISP.Server.Tests` are what gets carried forward.
 
 ## 9. Deferred on 2026-09-12, delivered on 2026-09-13
 
-Brock asked for the four options the same evening. All four shipped (`4d1d077` `629c2d1` `7f04855`
-`6e0ba4c`), each verified by the template smoke matrix, which grew from 4 to 10 variants and runs
+Brock asked for the four options the same evening. All four shipped (`81c2c78` `dd3b0e6` `1f54d99`
+`d2c61a3`), each verified by the template smoke matrix, which grew from 4 to 10 variants and runs
 the three non-default providers' and the no-auth variant's full Server suites against real engines.
 
 | Option             | Values                                  | Default                            | How the live repo stays single-source                                                                                                                                                                                                          |
