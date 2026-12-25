@@ -70,10 +70,9 @@ namespace CRISP.Server.Data.Interceptors
             var currentUser = _httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "System";
 
             var messagesToAdd = new List<SystemMessageEntity>();
-            foreach (EntityEntry<BaseEntity> entry in context.ChangeTracker.Entries<BaseEntity>())
+            foreach (EntityEntry<IAudited> entry in context.ChangeTracker.Entries<IAudited>())
             {
-                if (entry.Entity is not IAudited ||
-                    entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                     continue;
 
                 DateTime changedTime = DateTime.UtcNow;
@@ -89,11 +88,12 @@ namespace CRISP.Server.Data.Interceptors
                 }
 
                 string entityType = entry.Entity.GetType().Name.Replace("Entity", "");
+                string entityName = entityType.Titleize();
                 string? change = entry.State switch
                 {
-                    EntityState.Added => $"Added {entityType.Titleize()}",
-                    EntityState.Deleted => $"Deleted {entityType.Titleize()} with information {JsonSerializer.Serialize<object>(entry.Entity)}",
-                    _ => DescribeUpdate(entry, entityType.Titleize()),
+                    EntityState.Added => $"Added {entityName}",
+                    EntityState.Deleted => $"Deleted {entityName} with information {JsonSerializer.Serialize<object>(entry.Entity)}",
+                    _ => DescribeUpdate(entry, entityName),
                 };
 
                 if (change is null)
@@ -125,9 +125,9 @@ namespace CRISP.Server.Data.Interceptors
             string? verb = null;
             if (entry.Entity is BaseAuditableEntity entity)
             {
-                if (HasChanged(entry, nameof(BaseAuditableEntity.IsDeleted)))
+                if (HasChanged(entry.Property(nameof(BaseAuditableEntity.IsDeleted))))
                     verb = entity.IsDeleted ? "Deleted" : "Restored";
-                else if (HasChanged(entry, nameof(BaseAuditableEntity.IsArchived)))
+                else if (HasChanged(entry.Property(nameof(BaseAuditableEntity.IsArchived))))
                     verb = entity.IsArchived ? "Archived" : "Restored";
             }
 
@@ -138,11 +138,8 @@ namespace CRISP.Server.Data.Interceptors
             return string.Join(Environment.NewLine, $"{verb ?? "Modified"} {entityName} with", changes);
         }
 
-        private static bool HasChanged(EntityEntry entry, string propertyName)
-        {
-            PropertyEntry property = entry.Property(propertyName);
-            return !Equals(property.OriginalValue, property.CurrentValue);
-        }
+        private static bool HasChanged(PropertyEntry property) =>
+            !Equals(property.OriginalValue, property.CurrentValue);
 
         private static string GetChangeMessage(EntityEntry entry)
         {
@@ -152,7 +149,7 @@ namespace CRISP.Server.Data.Interceptors
                 if (NotListed.Contains(property.Metadata.Name))
                     continue;
                 // Skip unchanged properties
-                if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue))
+                if (property.IsModified && HasChanged(property))
                 {
                     // Skip concurrency tokens and shadow properties
                     if (property.Metadata.IsConcurrencyToken || property.Metadata.IsShadowProperty())

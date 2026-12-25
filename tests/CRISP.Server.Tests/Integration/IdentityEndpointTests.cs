@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using CRISP.Core.Audit;
 using CRISP.Core.Common;
 using CRISP.Core.Identity;
 using CRISP.Server.Tests.TestSupport;
@@ -169,15 +168,13 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
             new UpdateUser { Id = id, Username = "ann", Email = "ann@crisp.test", Role = Roles.Editor, IsActive = true },
             Ct
         );
-        var path = $"/api/v1/Users/{id}/activity";
+        var resource = $"/api/v1/Users/{id}";
 
-        var messages = await admin.GetFromJsonAsync<List<SystemMessage>>(path, Json, Ct);
-
-        messages.ShouldNotBeNull().Select(m => string.Join("\n", m.Content)).ShouldBe(
+        (await IntegrationTestFixture.ActivityAsync(admin, resource, Ct)).ShouldBe(
             ["admin@crisp.test Modified User with\nRole: 'Viewer' → 'Editor'", "admin@crisp.test Added User"]
         );
         var ann = fixture.CreateClient("ann@crisp.test");
-        (await ann.GetAsync(path, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await ann.GetAsync($"{resource}/activity", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact(Timeout = 120_000)]
