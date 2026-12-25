@@ -1,3 +1,4 @@
+using CRISP.Server.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -23,7 +24,9 @@ public static class DatabaseProvider
 
     /// <summary>Called once at registration; the returned delegate configures every context.</summary>
     public static Action<DbContextOptionsBuilder> CreateConfigurator(string connectionString) =>
-        options => options.UseSqlite(connectionString).AddInterceptors(new SqliteForeignKeyInterceptor());
+        options => options.UseSqlite(connectionString).AddInterceptors(
+            new SqliteForeignKeyInterceptor(),
+            new SqliteTextSearchInterceptor());
 
     /// <summary>Design-time configuration for the EF tools; no database needs to exist.</summary>
     public static void ConfigureDesignTime(DbContextOptionsBuilder options) =>
@@ -32,6 +35,31 @@ public static class DatabaseProvider
     /// <summary>The column for an object-storage key, which sits in a unique index.</summary>
     public static PropertyBuilder<string> ObjectKeyColumn(PropertyBuilder<string> property) =>
         property.HasMaxLength(1024);
+
+    /// <summary>
+    /// Makes a text column ignore letter case when it is compared, searched, sorted and kept unique.
+    /// </summary>
+    /// <remarks>
+    /// <c>NOCASE</c> covers comparing, sorting and uniqueness, for the letters A to Z. Searching goes
+    /// through <see cref="SqliteTextSearchInterceptor"/>, because <c>instr</c> ignores the collation.
+    /// </remarks>
+    public static PropertyBuilder IgnoreCase(PropertyBuilder property) =>
+        property.UseCollation("NOCASE");
+
+    /// <summary>Model-level setup this provider needs (none here).</summary>
+    public static void ConfigureModel(ModelBuilder modelBuilder)
+    {
+    }
+
+    /// <summary>
+    /// Makes a column unique among the records that are not soft-deleted, so a deleted record's value
+    /// can be used again.
+    /// </summary>
+    public static void UniqueWhenNotDeleted<TEntity>(EntityTypeBuilder<TEntity> builder, string propertyName)
+        where TEntity : BaseAuditableEntity
+    {
+        builder.HasIndex(propertyName).IsUnique().HasFilter("\"IsDeleted\" = 0");
+    }
 
     /// <summary>
     /// Model-wide conventions this provider needs.

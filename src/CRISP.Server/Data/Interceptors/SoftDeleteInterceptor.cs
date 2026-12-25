@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 using CRISP.Server.Data.Entities;
 
 namespace CRISP.Server.Data.Interceptors;
@@ -57,6 +58,40 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
             {
                 entry.State = EntityState.Modified;
                 entry.Entity.IsDeleted = true;
+                KeepOwnedRows(entry);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes back the cascade EF Core applied to the owned rows of a record that is staying.
+    /// </summary>
+    /// <remarks>
+    /// Removing an owner marks everything it owns (stored files, settings) as deleted as well.
+    /// Turning only the owner into an update would still erase those rows, so a restored record
+    /// would come back without its files. Owned rows can own rows themselves, hence the recursion.
+    /// </remarks>
+    private static void KeepOwnedRows(EntityEntry owner)
+    {
+        foreach (NavigationEntry navigation in owner.Navigations)
+        {
+            if (navigation.Metadata is not INavigation { ForeignKey.IsOwnership: true, IsOnDependent: false })
+                continue;
+
+            IEnumerable<EntityEntry?> ownedRows = navigation switch
+            {
+                CollectionEntry { CurrentValue: { } rows } collection => rows.Cast<object>().Select(collection.FindEntry).ToList(),
+                ReferenceEntry reference => [reference.TargetEntry],
+                _ => [],
+            };
+
+            foreach (EntityEntry? owned in ownedRows)
+            {
+                if (owned is not { State: EntityState.Deleted })
+                    continue;
+
+                owned.State = EntityState.Unchanged;
+                KeepOwnedRows(owned);
             }
         }
     }
