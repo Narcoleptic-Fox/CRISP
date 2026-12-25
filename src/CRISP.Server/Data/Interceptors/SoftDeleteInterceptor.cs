@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
 using CRISP.Server.Data.Entities;
 
 namespace CRISP.Server.Data.Interceptors;
@@ -72,26 +73,26 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
     /// </remarks>
     private static void KeepOwnedRows(EntityEntry owner)
     {
-        foreach (EntityEntry owned in owner.Context.ChangeTracker.Entries().ToList())
+        foreach (NavigationEntry navigation in owner.Navigations)
         {
-            if (owned.State != EntityState.Deleted || !IsOwnedBy(owned, owner))
+            if (navigation.Metadata is not INavigation { ForeignKey.IsOwnership: true, IsOnDependent: false })
                 continue;
 
-            owned.State = EntityState.Unchanged;
-            KeepOwnedRows(owned);
+            IEnumerable<EntityEntry?> ownedRows = navigation switch
+            {
+                CollectionEntry { CurrentValue: { } rows } collection => rows.Cast<object>().Select(collection.FindEntry).ToList(),
+                ReferenceEntry reference => [reference.TargetEntry],
+                _ => [],
+            };
+
+            foreach (EntityEntry? owned in ownedRows)
+            {
+                if (owned is not { State: EntityState.Deleted })
+                    continue;
+
+                owned.State = EntityState.Unchanged;
+                KeepOwnedRows(owned);
+            }
         }
-    }
-
-    private static bool IsOwnedBy(EntityEntry owned, EntityEntry owner)
-    {
-        var ownership = owned.Metadata.FindOwnership();
-        if (ownership is null || !ownership.PrincipalEntityType.IsAssignableFrom(owner.Metadata))
-            return false;
-
-        return ownership.Properties
-            .Zip(ownership.PrincipalKey.Properties)
-            .All(pair => Equals(
-                owned.Property(pair.First.Name).OriginalValue,
-                owner.Property(pair.Second.Name).CurrentValue));
     }
 }
