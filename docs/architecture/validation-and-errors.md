@@ -97,7 +97,7 @@ Rejections are logged at Information. Only faults are logged as errors.
 
 Minimal APIs bind the body and the route separately, so a command sent to `PUT /Items/{id}`
 would arrive with `Id` empty and fail validation unless the caller repeated the id in the body.
-`RouteIdBinder` (called by both `ValidationEndpointFilter` overloads) copies any `Guid` property
+`RouteIdBinder` (called by `ValidationEndpointFilter`) copies any `Guid` property
 whose name matches a route value onto the bound argument **before** validation runs, and the route
 wins over a disagreeing body value. Handlers still write `command with { Id = id }` so the
 authority is visible at the call site.
