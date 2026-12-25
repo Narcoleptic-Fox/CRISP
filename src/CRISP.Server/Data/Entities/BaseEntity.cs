@@ -14,7 +14,7 @@ namespace CRISP.Server.Data.Entities
     /// <summary>
     /// Provides audit, archival, and soft-delete fields for persisted entities.
     /// </summary>
-    public abstract class BaseAuditableEntity : BaseEntity, IAchievable, ISoftDelete
+    public abstract class BaseAuditableEntity : BaseEntity, IAudited, IAchievable, ISoftDelete
     {
         /// <summary>
         /// Gets or sets the UTC timestamp when the entity was created.

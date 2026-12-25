@@ -1,8 +1,6 @@
 //#if (IncludeAuth)
 using CRISP.Server.Authentication;
 //#endif
-using CRISP.Server.Data;
-using CRISP.Server.Data.Interceptors;
 //#if (IncludeAuth)
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -10,10 +8,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace CRISP.Server.Tests.TestSupport;
@@ -70,24 +66,6 @@ public sealed class CrispServerApplicationFactory(
 //#if (IncludeAuth)
             AddTestUserAuthentication(services);
 //#endif
-
-            // Program registered the context against the same test connection string (host
-            // configuration above), but through the provider's one-time configurator; re-register so
-            // the test host owns the registration outright and the interceptors are the real ones.
-            services.RemoveAll<ApplicationDbContext>();
-            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-
-            var configure = DatabaseProvider.CreateConfigurator(connectionString);
-            services.AddDbContext<ApplicationDbContext>(
-                (provider, options) =>
-                {
-                    configure(options);
-                    options.AddInterceptors(
-                        provider.GetRequiredService<SoftDeleteInterceptor>(),
-                        provider.GetRequiredService<AuditLogInterceptor>()
-                    );
-                }
-            );
         });
     }
 

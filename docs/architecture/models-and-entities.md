@@ -62,6 +62,8 @@ hand. Two `SaveChangesInterceptor`s do it automatically:
   the current user (`IHttpContextAccessor`, falling back to `"System"`), and writes a
   `SystemMessageEntity` audit-log row describing the Added/Modified/Deleted/Archived/Restored
   change (with per-property diffs for modifications).
+  It logs every entity marked `IAudited`: all `BaseAuditableEntity` types, and `UserEntity`, which has
+  no audit columns of its own. An edit to an archived record is logged as an edit.
 - **`SoftDeleteInterceptor`** — converts an EF `Remove` into a soft delete (sets `IsDeleted`)
   and keeps the rows the record owns, such as its files, so it can be restored whole.
   A global query filter then hides soft-deleted rows from normal queries.

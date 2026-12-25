@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CRISP.Core.Audit;
 using CRISP.Core.Common;
 using CRISP.Core.Identity;
 using CRISP.Server.Tests.TestSupport;
@@ -149,6 +150,34 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
 
         me.ShouldNotBeNull().Email.ShouldBe("viewer@crisp.test");
         (await client.GetAsync("/api/v1/Users/names", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    // Who was given which role, and by whom, is the question an access review asks.
+    [Fact(Timeout = 120_000)]
+    public async Task ChangesToAUser_AreRecorded_AndOnlyAnAdminCanReadThem()
+    {
+        await fixture.ResetDatabaseAsync();
+        var admin = fixture.CreateClient(await fixture.SeedUserAsync(Roles.Admin));
+        var created = await admin.PostAsJsonAsync(
+            "/api/v1/Users",
+            new CreateUser { Username = "ann", Email = "ann@crisp.test", Role = Roles.Viewer, IsActive = true },
+            Ct
+        );
+        var id = await created.Content.ReadFromJsonAsync<Guid>(Json, Ct);
+        await admin.PutAsJsonAsync(
+            "/api/v1/Users",
+            new UpdateUser { Id = id, Username = "ann", Email = "ann@crisp.test", Role = Roles.Editor, IsActive = true },
+            Ct
+        );
+        var path = $"/api/v1/Users/{id}/activity";
+
+        var messages = await admin.GetFromJsonAsync<List<SystemMessage>>(path, Json, Ct);
+
+        messages.ShouldNotBeNull().Select(m => string.Join("\n", m.Content)).ShouldBe(
+            ["admin@crisp.test Modified User with\nRole: 'Viewer' → 'Editor'", "admin@crisp.test Added User"]
+        );
+        var ann = fixture.CreateClient("ann@crisp.test");
+        (await ann.GetAsync(path, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact(Timeout = 120_000)]
