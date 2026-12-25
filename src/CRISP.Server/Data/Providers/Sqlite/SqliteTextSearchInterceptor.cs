@@ -15,27 +15,15 @@ namespace CRISP.Server.Data;
 public sealed class SqliteTextSearchInterceptor : DbConnectionInterceptor
 {
     /// <inheritdoc />
-    public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
+    /// <remarks>Once per connection object is enough: it registers its functions again on every open.</remarks>
+    public override DbConnection ConnectionCreated(ConnectionCreatedEventData eventData, DbConnection result)
     {
-        ReplaceInstr(connection);
-        base.ConnectionOpened(connection, eventData);
-    }
-
-    /// <inheritdoc />
-    public override Task ConnectionOpenedAsync(
-        DbConnection connection,
-        ConnectionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        ReplaceInstr(connection);
-        return base.ConnectionOpenedAsync(connection, eventData, cancellationToken);
-    }
-
-    private static void ReplaceInstr(DbConnection connection) =>
-        ((SqliteConnection)connection).CreateFunction<string?, string?, long?>(
+        ((SqliteConnection)result).CreateFunction<string?, string?, long?>(
             "instr",
             (text, term) => text is null || term is null
                 ? null
                 : text.IndexOf(term, StringComparison.OrdinalIgnoreCase) + 1,
             isDeterministic: true);
+        return result;
+    }
 }
