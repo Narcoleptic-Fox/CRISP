@@ -31,7 +31,7 @@ the docs; it does not carry copies of either, so it cannot drift from them.
 | CQRS primitives | `docs/architecture/contracts.md`, `src/CRISP.Core/Common/` |
 | Slice anatomy, `IFeature`, keyed `DeleteCommand`, `PUT /{id}` | `docs/architecture/vertical-slice.md`, `src/CRISP.Server/Features/Items/` |
 | Model ↔ entity, interceptors | `docs/architecture/models-and-entities.md`, `src/CRISP.Server/Data/` |
-| Validation filter, `RouteIdBinder`, `RejectedException`, status map | `docs/architecture/validation-and-errors.md`, `src/CRISP.Server/Middleware/`, `src/CRISP.Server/Common/RejectedException.cs` |
+| Service validation, REST filter, `RouteIdBinder`, `RejectedException`, status map | `docs/architecture/validation-and-errors.md`, `src/CRISP.Server/Middleware/`, `src/CRISP.Server/Common/RejectedException.cs` |
 | Event bus | `docs/architecture/events.md`, `src/CRISP.Server/Infrastructure/Events/` |
 | Auth, storage, CSP and rate limiting, providers | `docs/architecture/{authentication,storage,security-headers,database-providers}.md` |
 | What the sample business area does and refuses | `docs/domain/items.md` |
@@ -61,10 +61,12 @@ The high-judgment guardrails an agent gets wrong by default:
 - **No automatic mapping.** Map model ⇄ entity by hand (`ToX()` / `ProjectToX()`). No AutoMapper.
 - **Two types per concept.** Core model = immutable `record`; Server entity = mutable `class`.
   Don't collapse them; don't make the Core model mutable.
-- **Validation is FluentValidation only**, run by the group-level `ValidationEndpointFilter`.
+- **Validation is FluentValidation only**, run around every command and query service
+  (`AddServiceValidation`) and at the REST edge by the group-level `ValidationEndpointFilter`.
+  Register services as the Core contract, never as the class or an interface of their own.
   Handlers do **not** call validators — they enforce only DB-dependent business rules (uniqueness,
   existence). There is no domain `Validate()` / `ValidationResult`.
-- **Reject with `RejectedException.BadRequest / Forbidden / NotFound / Conflict(message)`.** It is
+- **Reject with `RejectedException.Invalid / Forbidden / NotFound / Conflict(message)`.** It is
   the only exception whose message reaches the client outside Development. Do not throw
   `KeyNotFoundException` / `InvalidOperationException` for a user-facing rejection (they still map
   to a status, but their message is withheld because EF and LINQ throw the same types with entity

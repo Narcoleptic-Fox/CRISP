@@ -1,6 +1,6 @@
 ---
 title: Validation and errors
-description: FluentValidation through the group-level filter, RouteIdBinder, RejectedException and the GlobalExceptionHandler status map.
+description: FluentValidation around every service and at the REST edge, RouteIdBinder, RejectedException and the GlobalExceptionHandler status map.
 nav_order: 4
 ---
 
@@ -18,13 +18,23 @@ nav_order: 4
 builder.Services.AddValidatorsFromAssemblies([typeof(CreateCommand).Assembly, typeof(Program).Assembly]);
 ```
 
-- Validation runs as an **endpoint filter applied at the route-group level** in
-  `FeatureExtensions.MapFeatures` via `.WithValidation()`. The filter resolves `IValidator<T>`
-  for each endpoint argument and returns `Results.ValidationProblem(errors)` (400 with
-  per-property messages) on failure.
-- **Handlers do not call validators.** By the time `Send` runs, shape/length rules have
-  passed; the handler enforces only business rules that need the database (uniqueness,
-  existence).
+- **Validation belongs to the service.** `FeatureExtensions.AddFeatures` calls
+  `AddServiceValidation`, which wraps every registered `ICreateService`, `IModifyService`,
+  `ICommandService` and `IQueryService`. The wrapper runs the request's validators before `Send`
+  and throws `RejectedException.Invalid(errors)` on failure, so the rules hold for whoever calls:
+  an endpoint, a background worker, an event handler or another service.
+- **REST also checks at the edge.** `MapFeatures` puts `.WithValidation()` on the route group. The
+  filter validates each endpoint argument and returns `Results.ValidationProblem(errors)` before
+  the handler runs. It is the only check for an endpoint that takes a validated request but calls
+  no command service, such as `UploadEndpoint`.
+- An ordinary REST call is therefore validated twice. That is intended: validators hold only shape
+  and length rules, so keep them free of I/O.
+- **Services do not call validators.** By the time `Send` runs, shape and length rules have passed;
+  the service enforces only business rules that need the database (uniqueness, existence).
+- **Register services as the Core contract** (`ICreateService<CreateItem>`), not as the class or an
+  interface of their own. The wrapper could not cover those, so startup fails and names the type.
+- Code that writes entities directly through the `DbContext`, such as a bulk import, goes around
+  both checks. Run the matching validator on each row.
 
 ```csharp
 public sealed class CreateItemValidator : AbstractValidator<CreateItem>
@@ -46,7 +56,7 @@ RFC 7807 `ProblemDetails`. Stack traces are exposed only in Development.
 
 | Throw this | Becomes | `detail` returned outside Development? |
 | --- | --- | --- |
-| `RejectedException.BadRequest(msg)` | 400 Bad Request | **yes** — the message is written for the caller |
+| `RejectedException.Invalid(msg)` | 400 Bad Request | **yes** — the message is written for the caller. Thrown by validation, the response also has `errors` per property |
 | `RejectedException.Forbidden(msg)` | 403 Forbidden | **yes** |
 | `RejectedException.NotFound(msg)` | 404 Not Found | **yes** |
 | `RejectedException.Conflict(msg)` | 409 Conflict | **yes** |
@@ -59,7 +69,7 @@ RFC 7807 `ProblemDetails`. Stack traces are exposed only in Development.
 
 `RejectedException` (`CRISP.Server.Common`) is the **one** exception type a handler throws on
 purpose, and the only one whose message reaches the client in deployed environments. It is sealed,
-has the four factories above, and has no hierarchy — do not subclass it per feature and do not
+has the four factories above, one for each `RejectionReason`, and has no hierarchy — do not subclass it per feature and do not
 introduce `NotFoundException` / `ConflictException` types.
 
 Why not just throw `KeyNotFoundException`? EF Core and LINQ throw `InvalidOperationException` and
@@ -77,11 +87,17 @@ if (await _items.AnyAsync(i => i.Id != command.Id && i.Name == command.Name, ct)
     throw RejectedException.Conflict($"Item with name '{command.Name}' already exists."); // → 409
 ```
 
+The exception carries a `RejectionReason`, not an HTTP status. `GlobalExceptionHandler` is where REST
+turns the reason into a status code, so another transport can map the same reason to its own code.
+Declare every rejection an endpoint can return, including `409`, with `.ProducesProblem(...)`.
+
+Rejections are logged at Information. Only faults are logged as errors.
+
 ## Route ids are bound before validation
 
 Minimal APIs bind the body and the route separately, so a command sent to `PUT /Items/{id}`
 would arrive with `Id` empty and fail validation unless the caller repeated the id in the body.
-`RouteIdBinder` (called by both `ValidationEndpointFilter` overloads) copies any `Guid` property
+`RouteIdBinder` (called by `ValidationEndpointFilter`) copies any `Guid` property
 whose name matches a route value onto the bound argument **before** validation runs, and the route
 wins over a disagreeing body value. Handlers still write `command with { Id = id }` so the
 authority is visible at the call site.
