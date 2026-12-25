@@ -30,24 +30,62 @@ internal sealed class EventWorker(
     private static readonly MethodInfo _dispatchDefinition = typeof(EventWorker)
         .GetMethod(nameof(DispatchToHandlersAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
+    // Cancelled when the host begins to stop: finish what is queued, then end. The stopping token of
+    // BackgroundService comes later and means time is up.
+    private readonly CancellationTokenSource _shutdownStarted = new();
+
     /// <summary>
-    /// Continuously reads events from the publisher channel until the host
-    /// shuts down.
+    /// Dispatches events until the host shuts down and the queue is empty.
     /// </summary>
-    /// <param name="stoppingToken">A token that stops the background service.</param>
+    /// <param name="stoppingToken">A token that is cancelled when the time to shut down has run out.</param>
     /// <returns>A task that completes when the background service stops.</returns>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
-            await foreach (var @event in publisher.ReadAllAsync(stoppingToken))
+            while (true)
             {
-                await DispatchAsync(@event, stoppingToken);
+                while (publisher.Reader.TryRead(out var @event))
+                    await DispatchAsync(@event, stoppingToken);
+
+                await publisher.Reader.WaitToReadAsync(_shutdownStarted.Token);
             }
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (_shutdownStarted.IsCancellationRequested)
         {
         }
+    }
+
+    /// <summary>
+    /// Gives the queued events until the host's shutdown timeout to finish, then cancels the handlers.
+    /// </summary>
+    /// <remarks>
+    /// The host stops its services in reverse order and the web server comes last in the list, so no
+    /// request is still publishing by now. A handler may publish a follow-up; it is dispatched too.
+    /// </remarks>
+    /// <param name="cancellationToken">A token that is cancelled at the host's shutdown timeout.</param>
+    /// <returns>A task that completes when the worker has stopped.</returns>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _shutdownStarted.CancelAsync();
+
+        if (ExecuteTask is { } execution)
+        {
+            await execution.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!execution.IsCompleted)
+                logger.LogError(
+                    "Shutdown timed out while handling an event; {Count} more in the queue are lost.",
+                    publisher.Reader.Count);
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public override void Dispose()
+    {
+        _shutdownStarted.Dispose();
+        base.Dispose();
     }
 
     private Task DispatchAsync(BaseEvent @event, CancellationToken cancellationToken)
