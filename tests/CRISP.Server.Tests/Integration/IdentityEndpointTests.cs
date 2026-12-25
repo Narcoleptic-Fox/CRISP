@@ -137,6 +137,20 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
         me.ShouldNotBeNull().Role.ShouldBe(Roles.Editor);
     }
 
+    // Entra sends the address the way the directory spells it, which need not match what an admin typed.
+    [Fact(Timeout = 120_000)]
+    public async Task ATokenWhoseEmailDiffersOnlyByCase_IsTheSameUser()
+    {
+        await fixture.ResetDatabaseAsync();
+        await fixture.SeedUserAsync(Roles.Viewer);
+        var client = fixture.CreateClient("Viewer@CRISP.test");
+
+        var me = await client.GetFromJsonAsync<User>("/api/v1/Users/me", Json, Ct);
+
+        me.ShouldNotBeNull().Email.ShouldBe("viewer@crisp.test");
+        (await client.GetAsync("/api/v1/Users/names", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Admin_CannotProvisionADuplicateEmail()
     {

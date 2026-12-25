@@ -22,15 +22,15 @@ public class ItemConfiguration : BaseAuditableConfiguration<ItemEntity>
 
         builder.ToTable(nameof(Item).Pluralize());
 
-        builder.Property(i => i.Name)
+        DatabaseProvider.IgnoreCase(builder.Property(i => i.Name)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(100));
 
         builder.Property(i => i.Description)
             .HasMaxLength(1000);
 
-        builder.Property(i => i.Owner)
-            .HasMaxLength(100);
+        DatabaseProvider.IgnoreCase(builder.Property(i => i.Owner)
+            .HasMaxLength(100));
 
         builder.Property(i => i.IsActive)
             .HasDefaultValue(true);
