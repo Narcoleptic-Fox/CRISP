@@ -22,7 +22,10 @@ namespace CRISP.Server.Tests.TestSupport;
 /// Hosts the real server in-process against the test database, with the seeded-user authentication
 /// scheme added in front of the production ones.
 /// </summary>
-public sealed class CrispServerApplicationFactory(string connectionString)
+public sealed class CrispServerApplicationFactory(
+    string connectionString,
+    IReadOnlyDictionary<string, string?>? settings = null
+)
     : WebApplicationFactory<Program>
 {
     /// <summary>
@@ -38,6 +41,7 @@ public sealed class CrispServerApplicationFactory(string connectionString)
     protected override IHost CreateHost(IHostBuilder builder)
     {
         builder.ConfigureHostConfiguration(configuration =>
+        {
             configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
@@ -51,8 +55,10 @@ public sealed class CrispServerApplicationFactory(string connectionString)
                     ["RateLimiting:AuthenticatedPermitLimitPerMinute"] = "1000000",
                     ["RateLimiting:AnonymousPermitLimitPerMinute"] = "1000000",
                 }
-            )
-        );
+            );
+            if (settings is not null)
+                configuration.AddInMemoryCollection(settings);
+        });
         return base.CreateHost(builder);
     }
 

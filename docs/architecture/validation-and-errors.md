@@ -60,12 +60,9 @@ RFC 7807 `ProblemDetails`. Stack traces are exposed only in Development.
 | `RejectedException.Forbidden(msg)` | 403 Forbidden | **yes** |
 | `RejectedException.NotFound(msg)` | 404 Not Found | **yes** |
 | `RejectedException.Conflict(msg)` | 409 Conflict | **yes** |
-| `ArgumentException` | 400 | no |
-| `UnauthorizedAccessException` | 403 | no |
-| `KeyNotFoundException` | 404 | no |
-| `InvalidOperationException` | 409 | no |
-| `OperationCanceledException` | 499 Client Closed Request | no |
-| anything else | 500 Internal Server Error | no |
+| `BadHttpRequestException` (ASP.NET Core could not read the request) | its own status | no |
+| `OperationCanceledException` after the caller has gone | 499 Client Closed Request | no |
+| anything else, `KeyNotFoundException` and `InvalidOperationException` included | 500 Internal Server Error | no |
 
 `RejectedException` (`CRISP.Server.Common`) is the **one** exception type a handler throws on
 purpose, and the only one whose message reaches the client in deployed environments. It is sealed,
@@ -73,10 +70,10 @@ has the four factories above, one for each `RejectionReason`, and has no hierarc
 introduce `NotFoundException` / `ConflictException` types.
 
 Why not just throw `KeyNotFoundException`? EF Core and LINQ throw `InvalidOperationException` and
-friends with text that names entity types, key values and internals, and the handler cannot tell a
-service's rejection from one of those by type alone. So framework exceptions still map to the
-status they imply, but their message is withheld outside Development. A rejection the user should
-read has to say so by being a `RejectedException`.
+friends for faults in the server's own code, with text that names entity types, key values and
+internals. The handler cannot tell a service's rejection from one of those by type, so it treats
+them all as faults: `500`, logged as an error, message withheld outside Development. A rejection
+the user should read has to say so by being a `RejectedException`.
 
 ```csharp
 var entity = await _items.FirstOrDefaultAsync(i => i.Id == command.Id, ct);

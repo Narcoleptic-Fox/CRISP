@@ -4,7 +4,8 @@ namespace CRISP.Server.Middleware;
 
 /// <summary>
 /// Logs structured request/response data: method, path, status, duration, user, tenant, trace ID.
-/// Placed after authentication so user identity is available.
+/// Placed outside the exception handler, so the status logged is the one the caller received. The user
+/// is read once the request has finished, by which time authentication has run.
 /// </summary>
 public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<RequestLoggingMiddleware> logger)
 {
