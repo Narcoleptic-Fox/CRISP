@@ -76,8 +76,9 @@ dotnet pack CRISP.Templates.csproj -c Release -o artifacts
 `TemplateSmokeTests` installs the template from the checkout into a throwaway hive, instantiates
 every variant in its matrix, checks exclusions and renames, scaffolds a migration where none
 ships, builds, runs the generated Core tests, and for the provider and no-auth variants runs the
-generated Server suite against a real engine. The `ci-template.yml` workflow runs it and uploads
-the `.nupkg`.
+generated Server suite against a real engine. The `ci-template.yml` workflow runs it, uploads the
+`.nupkg`, checks that the package generates the same application as the checkout, and builds the
+generated Docker images.
 
 Anything that exists only for the template repository (this test project, that workflow, the
 template-only sections of the README) is excluded from generated output or guarded with the
