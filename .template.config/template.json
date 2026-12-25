@@ -333,6 +333,7 @@
             "tests/CRISP.Template.Tests/**",
             ".github/workflows/ci-template.yml",
             ".github/workflows/docs.yml",
+            ".git",
             ".git/**",
             ".local/**",
             ".claude/settings.local.json",
