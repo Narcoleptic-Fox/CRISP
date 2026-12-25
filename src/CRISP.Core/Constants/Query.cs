@@ -34,6 +34,17 @@ namespace CRISP.Core.Constants
         public const int PageSize = 100;
 
         /// <summary>
+        /// The largest page a caller may ask for.
+        /// </summary>
+        public const int MaxPageSize = 1000;
+
+        /// <summary>
+        /// The last page number a caller may ask for. A row offset is a 32-bit number, and beyond this
+        /// page the largest page size would overflow it.
+        /// </summary>
+        public const int MaxPage = int.MaxValue / MaxPageSize - 1;
+
+        /// <summary>
         /// The default property name to use for sorting query results.
         /// </summary>
         /// <remarks>
