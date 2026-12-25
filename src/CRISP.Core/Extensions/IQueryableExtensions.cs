@@ -16,8 +16,15 @@ namespace CRISP.Core.Extensions
         /// <param name="propertyName">The property name to sort by, or <c>null</c> to use <see cref="Query.SortBy"/>.</param>
         /// <param name="descending">Whether to sort descending, or <c>null</c> to use <see cref="Query.SortDescending"/>.</param>
         /// <returns>The queryable source ordered by the selected property and direction.</returns>
+        /// <remarks>
+        /// Rows with equal values are ordered by <see cref="Query.SortBy"/>. A database may return ties in
+        /// a different order for every page, which repeats some rows and never shows others.
+        /// </remarks>
         public static IQueryable<T> SortBy<T>(this IQueryable<T> source, string? propertyName, bool? descending = false) =>
-            (descending ?? Query.SortDescending) ? source.OrderByDescending(propertyName ?? Query.SortBy) : source.OrderBy(propertyName ?? Query.SortBy);
+            ((descending ?? Query.SortDescending)
+                ? source.OrderByDescending(ToLambda<T>(propertyName ?? Query.SortBy))
+                : source.OrderBy(ToLambda<T>(propertyName ?? Query.SortBy)))
+            .ThenBy(ToLambda<T>(Query.SortBy));
 
         /// <summary>
         /// Sorts a queryable source in ascending order by a property name.
@@ -45,8 +52,11 @@ namespace CRISP.Core.Extensions
 
         private static Expression<Func<T, object>> ToLambda<T>(string propertyName)
         {
+            // The name comes from the caller. Anything that is not a sortable column of T, such as a
+            // collection, falls back to the default the same way an unknown name does.
             if (string.IsNullOrEmpty(propertyName) ||
-                typeof(T).GetProperty(propertyName) is null)
+                typeof(T).GetProperty(propertyName) is not { } candidate ||
+                !IsSortable(candidate.PropertyType))
                 propertyName = Query.SortBy;
 
             ParameterExpression parameter = Expression.Parameter(typeof(T));
@@ -54,6 +64,12 @@ namespace CRISP.Core.Extensions
             UnaryExpression propAsObject = Expression.Convert(property, typeof(object));
 
             return Expression.Lambda<Func<T, object>>(propAsObject, parameter);
+        }
+
+        private static bool IsSortable(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return type == typeof(string) || (type.IsValueType && typeof(IComparable).IsAssignableFrom(type));
         }
 
         /// <summary>

@@ -50,7 +50,8 @@ public sealed class QueryContractTests
         queryString.ShouldContain("pageSize=25", Case.Sensitive);
         queryString.ShouldContain("sortBy=Name", Case.Sensitive);
         queryString.ShouldContain("sortDescending=True", Case.Sensitive);
-        queryString.ShouldContain($"ids={firstId},{secondId}", Case.Sensitive);
+        // One parameter per id is the only form ASP.NET Core binds to an array.
+        queryString.ShouldContain($"ids={firstId}&ids={secondId}", Case.Sensitive);
     }
 
     //#if (IncludeAuth)

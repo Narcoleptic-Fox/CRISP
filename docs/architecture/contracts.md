@@ -55,14 +55,14 @@ public abstract record SingularQuery<TResponse> : IQuery<TResponse>      // look
     public Guid Id { get; init; }
 }
 
-public abstract record PagedQuery<TResponse> : IQuery<PagedResponse<TResponse>>   // paged list
+public abstract record PagedQuery<TResponse> : IQuery<PagedResponse<TResponse>>, IPagedQuery   // paged list
     where TResponse : BaseModel
 {
     public int? Page { get; set; } = Query.Page;             // defaults from Constants.Query
     public int? PageSize { get; set; } = Query.PageSize;     // 0 / 100
     public string? SortBy { get; set; } = Query.SortBy;
     public bool? SortDescending { get; set; } = Query.SortDescending;
-    public IEnumerable<Guid>? Ids { get; set; }
+    public Guid[]? Ids { get; set; }
     public int GetPageOrDefault() => Page ?? Query.Page;
     public int GetPageSizeOrDefault() => PageSize ?? Query.PageSize;
     public virtual string ToQueryString() { /* builds ?page=…&pageSize=… */ }
@@ -81,6 +81,10 @@ public sealed record PagedResponse<TModel> where TModel : BaseModel
     public int TotalCount { get; init; }
 }
 ```
+
+`PagedQueryValidator<TQuery>` runs for every `IPagedQuery`: a page below zero or a page size outside
+1 to `Query.MaxPageSize` (1000) is a `400`. A query that adds filters overrides `ToQueryString()` to
+write them, as `GetItems` does; a filter it leaves out is silently not applied for a C# client.
 
 Not every read is `BaseModel`-typed. A query may return any reference type — e.g. the
 autocomplete endpoint is `IQuery<IEnumerable<AutoComplete>>` (see `GetItemOwnerNames`).

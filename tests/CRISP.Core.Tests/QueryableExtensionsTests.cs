@@ -58,6 +58,29 @@ public sealed class QueryableExtensionsTests
             ]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SortBy_OrdersEqualValuesById(bool descending)
+    {
+        var ids = Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToArray();
+        var items = ids.Select(id => new QueryableTestModel { Id = id, Name = "Same" }).AsQueryable();
+
+        items.SortBy(nameof(QueryableTestModel.Name), descending)
+            .Select(item => item.Id)
+            .ShouldBe(ids.Order());
+    }
+
+    // A caller chooses the name, and the database cannot order by a collection.
+    [Fact]
+    public void SortBy_WithACollection_FallsBackToId()
+    {
+        var ids = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        var items = ids.Select(id => new QueryableTestModel { Id = id }).AsQueryable();
+
+        items.SortBy(nameof(QueryableTestModel.Tags)).Select(item => item.Id).ShouldBe(ids.Order());
+    }
+
     [Fact]
     public void ToPaged_WithExplicitPageAndSize_ReturnsRequestedWindow()
     {
@@ -75,5 +98,7 @@ public sealed class QueryableExtensionsTests
         public string Name { get; init; } = string.Empty;
 
         public int Number { get; init; }
+
+        public List<string> Tags { get; init; } = [];
     }
 }

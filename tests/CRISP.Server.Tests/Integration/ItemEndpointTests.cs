@@ -9,6 +9,8 @@ using CRISP.Core.Identity;
 using CRISP.Core.Items;
 using CRISP.Core.Storage;
 using CRISP.Server.Common;
+using CRISP.Server.Data;
+using CRISP.Server.Data.Entities;
 using CRISP.Server.Tests.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -397,6 +399,75 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
         page.ShouldNotBeNull();
         page.TotalCount.ShouldBe(3);
         page.Items.Select(i => i.Name).ShouldBe(["Wrench A", "Wrench B"]);
+    }
+
+    // Built with ToQueryString, so this also proves that a C# client and the server agree on the format.
+    [Fact(Timeout = 120_000)]
+    public async Task List_HonoursEveryFilterThatToQueryStringWrites()
+    {
+        var client = await EditorAsync();
+        var wrench = await CreateAsync(client, "Wrench & co", owner: "Ann");
+        var hammer = await CreateAsync(client, "Hammer", owner: "Ann");
+        await CreateAsync(client, "Saw", owner: "Bob");
+
+        async Task<IEnumerable<Guid>> FindAsync(GetItems query) =>
+            (
+                await client.GetFromJsonAsync<PagedResponse<Item>>(
+                    $"/api/v1/Items{query.ToQueryString()}",
+                    Json,
+                    Ct
+                )
+            )!.Items.Select(i => i.Id);
+
+        (await FindAsync(new GetItems { Ids = [wrench] })).ShouldBe([wrench]);
+        (await FindAsync(new GetItems { Ids = [wrench, hammer] })).ShouldBe([wrench, hammer], ignoreOrder: true);
+        (await FindAsync(new GetItems { Name = "Wrench &" })).ShouldBe([wrench]);
+        (await FindAsync(new GetItems { Owner = "Ann" })).ShouldBe([wrench, hammer], ignoreOrder: true);
+        (await FindAsync(new GetItems { IsActive = false })).ShouldBeEmpty();
+        (await FindAsync(new GetItems { SortBy = "Files" })).Count().ShouldBe(3);
+    }
+
+    [Theory(Timeout = 120_000)]
+    [InlineData("page=-1")]
+    [InlineData("page=2147483647")]
+    [InlineData("pageSize=0")]
+    [InlineData("pageSize=1001")]
+    public async Task APageOutOfBounds_IsAValidationProblem(string query)
+    {
+        var client = await EditorAsync();
+        var id = await CreateAsync(client, "Wrench");
+
+        foreach (var path in new[] { "/api/v1/Items", $"/api/v1/Items/{id}/activity" })
+        {
+            var response = await client.GetAsync($"{path}?{query}", Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, path);
+        }
+    }
+
+    // Every item is active, so the sort has nothing but ties to go on.
+    [Fact(Timeout = 120_000)]
+    public async Task Paging_ThroughASortWithTies_ReturnsEveryItemOnce()
+    {
+        var client = await EditorAsync();
+        await using (var scope = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(Enumerable.Range(0, 1001).Select(n => new ItemEntity { Name = $"Item {n}", IsActive = true }));
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var seen = new List<Guid>();
+        for (var page = 0; page < 11; page++)
+        {
+            var result = await client.GetFromJsonAsync<PagedResponse<Item>>(
+                $"/api/v1/Items?page={page}&pageSize=100&sortBy=IsActive",
+                Json,
+                Ct
+            );
+            seen.AddRange(result.ShouldNotBeNull().Items.Select(i => i.Id));
+        }
+
+        seen.Distinct().Count().ShouldBe(1001);
     }
 
     [Fact(Timeout = 120_000)]
