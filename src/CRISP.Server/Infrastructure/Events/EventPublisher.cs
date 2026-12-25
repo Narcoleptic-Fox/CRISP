@@ -26,20 +26,18 @@ internal sealed class EventPublisher : IEventPublisher
     /// Queues an event for asynchronous dispatch. Completes once the event has
     /// been written to the channel, or waits if the channel is at capacity.
     /// </summary>
+    /// <remarks>
+    /// The token only ends the wait for room. An event is published after its change was saved, so a
+    /// caller who has just disconnected must not cost the change its side effects.
+    /// </remarks>
     /// <typeparam name="TEvent">The concrete event type.</typeparam>
     /// <param name="event">The event to publish.</param>
-    /// <param name="cancellationToken">A token that cancels the write.</param>
+    /// <param name="cancellationToken">A token that cancels waiting for room in a full channel.</param>
     /// <returns>A task that completes when the event has been queued.</returns>
     public ValueTask Publish<TEvent>(TEvent @event, CancellationToken cancellationToken = default)
         where TEvent : BaseEvent =>
-        _channel.Writer.WriteAsync(@event, cancellationToken);
+        _channel.Writer.TryWrite(@event) ? ValueTask.CompletedTask : _channel.Writer.WriteAsync(@event, cancellationToken);
 
-    /// <summary>
-    /// Reads queued events until the channel is completed or the token is
-    /// cancelled. Consumed only by <see cref="EventWorker"/>.
-    /// </summary>
-    /// <param name="cancellationToken">A token that stops reading.</param>
-    /// <returns>An async stream of published events.</returns>
-    public IAsyncEnumerable<BaseEvent> ReadAllAsync(CancellationToken cancellationToken) =>
-        _channel.Reader.ReadAllAsync(cancellationToken);
+    /// <summary>The queue's reading side. Consumed only by <see cref="EventWorker"/>.</summary>
+    public ChannelReader<BaseEvent> Reader => _channel.Reader;
 }

@@ -1,0 +1,105 @@
+using CRISP.Server.Common;
+using CRISP.Server.Infrastructure.Events;
+using CRISP.Server.Tests.TestSupport;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+
+namespace CRISP.Server.Tests.Infrastructure;
+
+/// <summary>
+/// An event is published after its change was saved, so losing one leaves the change without its
+/// side effects and nobody is told.
+/// </summary>
+[Trait("Category", "Unit")]
+[SuppressMessage(
+    "xUnit",
+    "xUnit1069",
+    Justification = "Every test passes Ct, which is TestContext.Current.CancellationToken; the analyzer only sees a direct reference."
+)]
+public sealed class EventWorkerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly ConcurrentQueue<int> _handled = new();
+    private readonly ConcurrentQueue<string> _log = new();
+    private readonly TaskCompletionSource _firstStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // The first event holds the worker, so everything published after it is still queued at shutdown.
+    private ServiceProvider Build() =>
+        new ServiceCollection()
+            .AddLogging(logging => logging.AddProvider(new QueueLogger(_log)))
+            .AddSingleton(TimeProvider.System)
+            .AddEventInfrastructure(new ConfigurationBuilder().Build())
+            .AddScoped<IEventHandler<Numbered>>(provider => new Handler(async (number, token) =>
+            {
+                _firstStarted.TrySetResult();
+                await _release.Task.WaitAsync(token);
+                _handled.Enqueue(number);
+                if (number == 1)
+                    await provider.GetRequiredService<IEventPublisher>().Publish(new Numbered(100), token);
+            }))
+            .BuildServiceProvider();
+
+    private async Task<IHostedService> StartWithQueuedEventsAsync(ServiceProvider provider)
+    {
+        var worker = provider.GetServices<IHostedService>().Single();
+        await worker.StartAsync(Ct);
+        var publisher = provider.GetRequiredService<IEventPublisher>();
+        for (var number = 1; number <= 5; number++)
+            await publisher.Publish(new Numbered(number), Ct);
+        await _firstStarted.Task.WaitAsync(Ct);
+        return worker;
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task Stopping_FinishesTheQueue_IncludingAFollowUp()
+    {
+        await using var provider = Build();
+        var worker = await StartWithQueuedEventsAsync(provider);
+
+        var stopping = worker.StopAsync(Ct);
+        _release.SetResult();
+        await stopping;
+
+        _handled.ShouldBe([1, 2, 3, 4, 5, 100]);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task Stopping_GivesUpAtTheTimeout_AndSaysHowManyWereLost()
+    {
+        await using var provider = Build();
+        var worker = await StartWithQueuedEventsAsync(provider);
+
+        await worker.StopAsync(new CancellationToken(canceled: true));
+
+        _handled.ShouldBeEmpty();
+        _log.ShouldContain(line => line.StartsWith("Error:") && line.Contains("4 more in the queue are lost"));
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ACallerWhoHasGone_DoesNotStopTheEvent()
+    {
+        await using var provider = Build();
+        _release.SetResult();
+        var worker = provider.GetServices<IHostedService>().Single();
+        await worker.StartAsync(Ct);
+
+        await provider.GetRequiredService<IEventPublisher>().Publish(new Numbered(7), new CancellationToken(canceled: true));
+        await worker.StopAsync(Ct);
+
+        _handled.ShouldBe([7]);
+    }
+
+    private sealed record Numbered(int Number) : BaseEvent;
+
+    private sealed class Handler(Func<int, CancellationToken, Task> handle) : IEventHandler<Numbered>
+    {
+        public async ValueTask HandleAsync(Numbered @event, CancellationToken cancellationToken = default) =>
+            await handle(@event.Number, cancellationToken);
+    }
+}
