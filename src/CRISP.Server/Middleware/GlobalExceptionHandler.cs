@@ -24,12 +24,13 @@ public sealed class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        var (statusCode, title, isExpected) = MapException(exception);
+        var (statusCode, title) = MapException(exception);
+        var rejection = exception as RejectedException;
 
         // A rejection is the application working as designed, so it is not an error to alert on.
-        if (exception is RejectedException refused)
+        if (rejection is not null)
         {
-            logger.LogInformation("Request rejected as {Reason}: {Message}", refused.Reason, refused.Message);
+            logger.LogInformation("Request rejected as {Reason}: {Message}", rejection.Reason, rejection.Message);
         }
         else
         {
@@ -55,16 +56,16 @@ public sealed class GlobalExceptionHandler(
         // map to a 4xx: EF Core and LINQ throw InvalidOperationException and friends with text that
         // names entities, keys and internals, and the type alone cannot tell a service's rejection
         // from one of those. That is why rejections have their own type.
-        if (isExpected || environment.IsDevelopment())
+        if (rejection is not null || environment.IsDevelopment())
         {
             problemDetails.Detail = exception.Message;
         }
 
         // The same per-property shape the endpoint filter returns, so a client reads one format
         // whether the filter or the service refused the request.
-        if (exception is RejectedException { Errors.Count: > 0 } invalid)
+        if (rejection is { Errors.Count: > 0 })
         {
-            problemDetails.Extensions["errors"] = invalid.Errors;
+            problemDetails.Extensions["errors"] = rejection.Errors;
         }
 
         // Stack traces stay development-only regardless: they describe the server, never the request.
@@ -82,7 +83,7 @@ public sealed class GlobalExceptionHandler(
     }
 
     /// <summary>
-    /// Maps an exception to its status, title, and whether its message is fit to return.
+    /// Maps an exception to its status and title.
     /// </summary>
     /// <remarks>
     /// RejectedException is how command services refuse a request they understand, and its message
@@ -90,17 +91,17 @@ public sealed class GlobalExceptionHandler(
     /// KeyNotFoundException is a 404 whoever threw it) but are not trusted to carry a message fit
     /// for the caller. Everything unmapped is a fault: the status is reported, the message is not.
     /// </remarks>
-    private static (int StatusCode, string Title, bool IsExpected) MapException(Exception exception) => exception switch
+    private static (int StatusCode, string Title) MapException(Exception exception) => exception switch
     {
-        RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request", true),
-        RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden", true),
-        RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found", true),
-        RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict", true),
-        ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request", false),
-        UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Forbidden", false),
-        KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found", false),
-        InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict", false),
-        OperationCanceledException => (499, "Client Closed Request", false),
-        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred", false),
+        RejectedException { Reason: RejectionReason.Invalid } => (StatusCodes.Status400BadRequest, "Bad Request"),
+        RejectedException { Reason: RejectionReason.Forbidden } => (StatusCodes.Status403Forbidden, "Forbidden"),
+        RejectedException { Reason: RejectionReason.NotFound } => (StatusCodes.Status404NotFound, "Not Found"),
+        RejectedException { Reason: RejectionReason.Conflict } => (StatusCodes.Status409Conflict, "Conflict"),
+        ArgumentException => (StatusCodes.Status400BadRequest, "Bad Request"),
+        UnauthorizedAccessException => (StatusCodes.Status403Forbidden, "Forbidden"),
+        KeyNotFoundException => (StatusCodes.Status404NotFound, "Not Found"),
+        InvalidOperationException => (StatusCodes.Status409Conflict, "Conflict"),
+        OperationCanceledException => (499, "Client Closed Request"),
+        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred"),
     };
 }
