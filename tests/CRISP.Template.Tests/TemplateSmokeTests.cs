@@ -48,11 +48,13 @@ public sealed class TemplateSmokeTests : IDisposable
             // anonymous pipeline (no UseAuthentication, open groups) is exercised against a database.
             new Variant("Open", Frontend: "react", IncludeSample: true, Database: "postgres", Auth: "none", Aspire: false),
             new Variant("OpenApi", Frontend: "none", IncludeSample: true, Database: "postgres", Auth: "none", Aspire: false, RunServerTests: true),
-            // Aspire adds two projects and a wiring line in Program; a build is the check.
+            // Aspire adds two projects and a wiring line in Program; a build is the check. The other
+            // providers turn it on too: each has its own AppHost Program, which the template repository
+            // removes from its build, so these variants are the only place those files compile.
             new Variant("WithAspire", Frontend: "react", IncludeSample: true, Database: "postgres", Auth: "entra", Aspire: true),
-            new Variant("OnMySql", Frontend: "none", IncludeSample: true, Database: "mysql", Auth: "entra", Aspire: false, RunServerTests: true),
-            new Variant("OnSqlServer", Frontend: "none", IncludeSample: true, Database: "sqlserver", Auth: "entra", Aspire: false, RunServerTests: true),
-            new Variant("OnSqlite", Frontend: "none", IncludeSample: true, Database: "sqlite", Auth: "entra", Aspire: false, RunServerTests: true),
+            new Variant("OnMySql", Frontend: "none", IncludeSample: true, Database: "mysql", Auth: "entra", Aspire: true, RunServerTests: true),
+            new Variant("OnSqlServer", Frontend: "none", IncludeSample: true, Database: "sqlserver", Auth: "entra", Aspire: true, RunServerTests: true),
+            new Variant("OnSqlite", Frontend: "none", IncludeSample: true, Database: "sqlite", Auth: "entra", Aspire: true, RunServerTests: true),
         ];
 
     public sealed record Variant(
@@ -123,10 +125,15 @@ public sealed class TemplateSmokeTests : IDisposable
             );
         }
 
-        // Design entries are template history; the section index and the docs tooling ship.
+        // Design entries are template history; the section index ships.
         File.Exists(Path.Combine(output, "docs", "design", "2026-09-12-production-consolidation.md")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "docs", "design", "index.md")).ShouldBeTrue();
-        File.Exists(Path.Combine(output, "tools", "docs", "nav-gen.mjs")).ShouldBeTrue();
+        // The docs site belongs to the template repository: a generated project gets docs/ as Markdown
+        // and none of the docmd tooling, so it takes no dependency on docmd or docmd-kit.
+        foreach (var file in new[] { "docmd.config.json", "package.json", "package-lock.json" })
+            File.Exists(Path.Combine(output, file)).ShouldBeFalse($"docs site file leaked: {file}");
+        Directory.Exists(Path.Combine(output, "assets")).ShouldBeFalse();
+        Directory.Exists(Path.Combine(output, "tools")).ShouldBeFalse();
         Directory.Exists(Path.Combine(output, "site")).ShouldBeFalse();
         File.Exists(Path.Combine(output, ".github", "workflows", "docs.yml")).ShouldBeFalse();
         File.Exists(Path.Combine(output, "CRISP.Templates.csproj")).ShouldBeFalse();
