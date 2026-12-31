@@ -37,6 +37,9 @@ flowchart LR
 docker build -f src/CRISP.Server/Dockerfile -t crisp-server:$(git rev-parse --short HEAD) .
 ```
 
+With `--auth entra` and the React client, add `--build-arg VITE_ENTRA_TENANT_ID=...` and
+`--build-arg VITE_ENTRA_CLIENT_ID=...`: Vite inlines both into the client when the image is built.
+
 Build from the **repository root**: the Dockerfile copies `Directory.Packages.props`,
 `Directory.Build.props` and `global.json` from there, and `.dockerignore` at the root keeps `bin/`,
 `obj/`, `node_modules/` and `.git/` out of the context. An API-only solution (`--frontend none`)

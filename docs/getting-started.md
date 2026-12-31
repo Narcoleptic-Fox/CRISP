@@ -111,7 +111,8 @@ probes at `/health` and `/healthz`. Neither probes the database; a `200` says th
 it can reach its schema. The Migrator's exit code is the check for that.
 
 With `--auth entra`, fill the `AzureAd` section of `appsettings.json` from your app registration
-before the first sign-in; until then every API call returns `401`. With `--auth none` there is no
+before the first sign-in, and put the same tenant and client id in `.env` (copy `.env.example` in the
+client folder); until then every API call returns `401`. With `--auth none` there is no
 sign-in and every endpoint is open.
 
 ## Make a request

@@ -33,6 +33,12 @@ COPY src/ src/
 #if (IncludeReact)
 # Building Core runs TypeGen into src/CRISP.Client/src/api, which the client needs to compile.
 RUN dotnet build src/CRISP.Core/CRISP.Core.csproj -c $BUILD_CONFIGURATION --no-restore
+#if (IncludeAuth)
+# Vite inlines these into the client. Pass them with --build-arg; without them sign-in cannot work.
+ARG VITE_ENTRA_TENANT_ID
+ARG VITE_ENTRA_CLIENT_ID
+ARG VITE_REDIRECT_URI
+#endif
 RUN cd src/CRISP.Client && npm run build
 #endif
 RUN dotnet publish src/CRISP.Server/CRISP.Server.csproj -c $BUILD_CONFIGURATION --no-restore -o /app/server /p:UseAppHost=false

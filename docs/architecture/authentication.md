@@ -73,6 +73,7 @@ been done this way). The seams are stable; the extensions are per application.
 | `AzureAd:ClientId` | The app registration's client id |
 | `AzureAd:Audience` | The audience the API expects in tokens |
 | `AzureAd:Domain` | The tenant domain |
+| `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_CLIENT_ID` | The same tenant and client id for the React client. Vite inlines them at `npm run build`, so set them there, or pass them to `docker build` as `--build-arg` |
 
 The app registration is usually owned by IT. Treat its values as fixed, and keep them out of
 committed settings files when they are real (the template ships placeholders).
