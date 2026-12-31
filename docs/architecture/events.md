@@ -27,6 +27,9 @@ public sealed record ItemRenamedEvent(Guid ItemId, string OldName, string NewNam
   handler, and retries with exponential backoff (`EventWorkerOptions.MaxAttempts`). A failing
   handler is isolated — it never stops the worker or blocks others. The generic dispatch
   method is closed per event type and cached (reflection cost paid once per type).
+- **On shutdown** the worker finishes the queue before it stops, up to the host's shutdown timeout
+  (30 seconds, `HostOptions.ShutdownTimeout`). Events still queued then are lost, and an error says
+  how many. Give the container at least as long before it is killed.
 - Wire it with `builder.Services.AddEventInfrastructure(...)`. Register handlers in the
   feature's `AddFeature`.
 
@@ -52,6 +55,7 @@ internal sealed class ItemRenamedLogger(ILogger<ItemRenamedLogger> logger) : IEv
 
 Use this bus for side effects (notifications, projections, logging) — do **not** inline them
 into the write handler. Dispatch is asynchronous and best-effort with retry; do not rely on it
-for transactional consistency with the originating write.
+for transactional consistency with the originating write. The queue lives in memory, so a crash loses
+what is in it.
 
 Source: `src/CRISP.Server/Features/Items/UpdateItemEndpoint.cs` (publisher), `src/CRISP.Server/Features/Items/Events/ItemRenamedLogger.cs` (handler), `src/CRISP.Server/Infrastructure/Events/` (bus).
