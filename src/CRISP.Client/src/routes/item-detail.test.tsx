@@ -2,18 +2,18 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { Roles } from '@/api/roles'
 import { apiFetch } from '@/lib/api'
 import { renderWithQuery } from '@/test/render'
 import { ItemDetailPage } from './item-detail'
 
+// Replaced whole, because an app without sign-in has no roles to answer with.
+vi.mock('@/auth/useCurrentUser', () => ({ useCanWrite: () => true }))
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
   apiFetch: vi.fn(),
 }))
 
 const answers: Record<string, unknown> = {
-  '/api/v1/Users/me': { isActive: true, role: Roles.Editor },
   '/api/v1/Items/1': { id: '1', name: 'Wrench', isActive: true, files: [] },
   '/api/v1/Storage/upload': { scratchKey: 'scratch/1', upload: { url: '' } },
 }
