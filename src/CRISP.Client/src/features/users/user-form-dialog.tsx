@@ -30,18 +30,24 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
-import { ApiError } from '@/lib/api'
+import { showFormError } from '@/lib/problem'
 import { Roles } from '@/api/roles'
 import type { User } from '@/api/user'
 import { useCreateUser, useUpdateUser } from './useUserMutations'
 
-const formSchema = z.object({
-  firstName: z.string().trim().min(1, 'First name is required').max(50),
-  lastName: z.string().trim().min(1, 'Last name is required').max(50),
-  email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
-  role: z.nativeEnum(Roles),
-  isActive: z.boolean(),
-})
+const formSchema = z
+  .object({
+    firstName: z.string().trim().min(1, 'First name is required').max(50),
+    lastName: z.string().trim().min(1, 'Last name is required').max(50),
+    email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
+    role: z.nativeEnum(Roles),
+    isActive: z.boolean(),
+  })
+  // The server stores the two as one username, which may hold 100 characters.
+  .refine((v) => formatUsername(v.firstName, v.lastName).length <= 100, {
+    path: ['lastName'],
+    message: 'First and last name are too long together',
+  })
 
 type FormValues = z.infer<typeof formSchema>
 
@@ -133,7 +139,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             onOpenChange(false)
           },
           onError: (error) => {
-            toast.error(extractErrorMessage(error, 'Could not update user'))
+            showFormError(form, error, 'Could not update user')
           },
         },
       )
@@ -144,7 +150,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(extractErrorMessage(error, 'Could not create user'))
+          showFormError(form, error, 'Could not create user')
         },
       })
     }
@@ -275,12 +281,4 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       </DialogContent>
     </Dialog>
   )
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.body && typeof error.body === 'object') {
-    const body = error.body as { detail?: string; title?: string }
-    return body.detail ?? body.title ?? fallback
-  }
-  return fallback
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
+import { UserFacingError } from '@/lib/problem'
 import type { AttachFile } from '@/api/attach-file'
 import type { CreatePresignedDownloadUrl } from '@/api/create-presigned-download-url'
 import type { CreatePresignedUploadUrl } from '@/api/create-presigned-upload-url'
@@ -44,7 +45,7 @@ async function upload({ entityType, entityId, file }: UploadFileInput): Promise<
       body: file,
     })
     if (!response.ok) {
-      throw new Error(`Upload failed (${response.status})`)
+      throw new UserFacingError(`Upload failed (${response.status})`)
     }
   }
 
@@ -85,7 +86,7 @@ async function download({
   })
 
   if (!presigned.url) {
-    throw new Error('Storage provider is disabled — no download URL available.')
+    throw new UserFacingError('Storage provider is disabled — no download URL available.')
   }
 
   const anchor = document.createElement('a')

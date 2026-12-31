@@ -163,8 +163,10 @@
             "src/CRISP.Client/src/routes/no-access.tsx",
             "src/CRISP.Client/src/main.tsx",
             "src/CRISP.Client/src/lib/api.ts",
+            "src/CRISP.Client/src/lib/api.test.ts",
             "src/CRISP.Client/src/routes/protected-route.tsx",
             "src/CRISP.Client/src/auth/useCurrentUser.ts",
+            "src/CRISP.Client/src/auth/useCurrentUser.test.tsx",
             "src/CRISP.Client/src/components/top-nav.tsx"
           ],
           "rename": {
@@ -243,9 +245,10 @@
             "src/CRISP.Server/Data/Configurations/ItemConfiguration.cs",
             "src/CRISP.Server/Events/ItemEvents.cs",
             "src/CRISP.Client/src/features/items/**",
-            "src/CRISP.Client/src/features/storage/useUploadFile.ts",
+            "src/CRISP.Client/src/features/storage/**",
             "src/CRISP.Client/src/routes/items.tsx",
             "src/CRISP.Client/src/routes/item-detail.tsx",
+            "src/CRISP.Client/src/routes/item-detail.test.tsx",
             "tests/CRISP.Core.Tests/ItemValidatorTests.cs",
             "tests/CRISP.Server.Tests/Integration/ItemEndpointTests.cs",
             "tests/CRISP.Server.Tests/Integration/StorageEndpointTests.cs"

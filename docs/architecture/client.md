@@ -34,8 +34,13 @@ request with `Authorization: Bearer` and `Accept: application/json`, throws `Api
 body)` on any non-2xx, and returns `undefined` for `204`.
 
 Features wrap it in TanStack Query hooks (`useItems`, `useItemMutations`, ...). Mutations
-invalidate the feature's query key on success. Error bodies are RFC 7807 problem details, so a
-`RejectedException` message from the server is shown to the user through `extractErrorMessage`.
+invalidate the feature's query key on success. Error bodies are RFC 7807 problem details, and
+`lib/problem.ts` turns them into what the user sees:
+
+- `showFormError(form, error, fallback)` is a form's `onError`. A validation message goes on the
+  field it is about, everything else into a toast.
+- `errorMessage(error, fallback)` is for actions that have no form. Of the client's own errors it shows
+  only a `UserFacingError`.
 
 ## Sign-in
 
@@ -61,7 +66,7 @@ src/
   auth/           MSAL config, AuthGate, useCurrentUser
   components/     app shell, top nav, user menu, shared widgets, ui/ (shadcn)
   features/       one folder per slice: hooks and dialogs (items/, users/, settings/, storage/)
-  lib/            api.ts, utils
+  lib/            api.ts, problem.ts, utils
   routes/         pages and the router
 ```
 

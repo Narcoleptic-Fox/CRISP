@@ -12,6 +12,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Every test starts with mocks that answer nothing and with the real globals.
+    mockReset: true,
+    unstubGlobals: true,
     setupFiles: './src/test/setup.ts',
   },
 })

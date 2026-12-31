@@ -32,7 +32,6 @@ nav_order: 3
 | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` | Component tests that interact the way a user does |
 | `jsdom` | The DOM for those tests |
 
-::: callout warning "The client suite runs with `--passWithNoTests`"
-There are no client tests in the template yet, so `npm run test:run` passes by having nothing
-to fail. Remove that flag the day the first test exists.
-:::
+Tests sit beside the file they test, as `*.test.ts` or `*.test.tsx`. `vi.mock('@/lib/api')` replaces
+`apiFetch` and leaves everything above it real, so a test of a form also covers its hook. `src/test/render.tsx` supplies a
+query client. A run that finds no tests fails.

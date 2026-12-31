@@ -46,7 +46,7 @@ import { useItem } from '@/features/items/useItem'
 import { useDeleteItem } from '@/features/items/useItemMutations'
 import { ItemFormDialog } from '@/features/items/item-form-dialog'
 import { useDownloadItemFile, useUploadItemFiles } from '@/features/storage/useUploadFile'
-import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/problem'
 import type { Item } from '@/api/item'
 import { cn } from '@/lib/utils'
 
@@ -186,7 +186,7 @@ function FilesCard({ item, onUpload }: { item: Item; onUpload: () => void }) {
     downloadFile.mutate(
       { entityId: item.id, fileId, fileName },
       {
-        onError: (error) => toast.error(extractErrorMessage(error, 'Could not start download')),
+        onError: (error) => toast.error(errorMessage(error, 'Could not start download')),
       },
     )
   }
@@ -302,7 +302,7 @@ function DeleteItemDialog({
         onOpenChange(false)
         navigate('/items')
       },
-      onError: (error) => toast.error(extractErrorMessage(error, 'Could not delete item')),
+      onError: (error) => toast.error(errorMessage(error, 'Could not delete item')),
     })
   }
 
@@ -349,8 +349,9 @@ function UploadFilesDialog({
   }
 
   const addFiles = (list: FileList | null) => {
-    if (!list || list.length === 0) return
-    setFiles((prev) => [...prev, ...Array.from(list)])
+    // Copied now, because the list is live: the input is cleared before React runs the updater.
+    const picked = Array.from(list ?? [])
+    if (picked.length > 0) setFiles((prev) => [...prev, ...picked])
   }
   const removeAt = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index))
 
@@ -364,7 +365,7 @@ function UploadFilesDialog({
           toast.success(`Uploaded ${files.length} file(s)`)
           handleOpenChange(false)
         },
-        onError: (error) => toast.error(extractErrorMessage(error, 'Upload failed')),
+        onError: (error) => toast.error(errorMessage(error, 'Upload failed')),
       },
     )
   }
@@ -467,15 +468,6 @@ function formatBytes(bytes: number | null | undefined): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.body && typeof error.body === 'object') {
-    const body = error.body as { detail?: string; title?: string }
-    return body.detail ?? body.title ?? fallback
-  }
-  if (error instanceof Error) return error.message
-  return fallback
 }
 
 function ItemDetailSkeleton() {
