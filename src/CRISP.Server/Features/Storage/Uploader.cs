@@ -13,8 +13,7 @@ namespace CRISP.Server.Features.Storage;
 /// </remarks>
 internal sealed class Uploader(
 //#if (IncludeAuth)
-    ICurrentUser currentUser,
-    IHttpContextAccessor httpContextAccessor
+    ICurrentUser currentUser
 //#endif
 )
 {
@@ -28,16 +27,8 @@ internal sealed class Uploader(
     }
 
 //#if (IncludeAuth)
-    private async ValueTask<(Guid Id, string Name)> FindAsync(CancellationToken cancellationToken)
-    {
-        // An API key has no user account. Its own id keeps its uploads apart from everyone else's.
-        if (Guid.TryParse(httpContextAccessor.HttpContext?.User.FindFirst("api_key_id")?.Value, out var apiKeyId))
-            return (apiKeyId, currentUser.Username);
-
-        var user = await currentUser.Get(cancellationToken)
+    private async ValueTask<(Guid Id, string Name)> FindAsync(CancellationToken cancellationToken) =>
+        await currentUser.GetCaller(cancellationToken)
             ?? throw RejectedException.Forbidden("No application account exists for this identity.");
-
-        return (user.Id, user.Username);
-    }
 //#endif
 }

@@ -27,7 +27,8 @@ public sealed record CreatePresignedUploadUrl : ICommand<PendingUpload>
     public string ContentType { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the size of the file in bytes.
+    /// Gets the size of the file in bytes. It only refuses an empty file before the upload: the size on
+    /// the record is the one storage reports.
     /// </summary>
     public long SizeBytes { get; init; }
 

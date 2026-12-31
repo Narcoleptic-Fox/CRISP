@@ -67,7 +67,7 @@ public sealed class ApiKeyAuthHandler(
         {
             new(ClaimTypes.Name, storedKey.Name),
             new(ClaimTypes.NameIdentifier, $"apikey:{storedKey.Id}"),
-            new("api_key_id", storedKey.Id.ToString()),
+            new(ApiKeyAuthOptions.KeyIdClaim, storedKey.Id.ToString()),
             new("auth_type", "api_key"),
         };
 

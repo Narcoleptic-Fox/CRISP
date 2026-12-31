@@ -18,7 +18,8 @@ public static class DeleteEndpoint
         .RequireAuthorization(Policies.WriteAccess)
 //#endif
         .Produces(StatusCodes.Status204NoContent)
-        .ProducesProblem(StatusCodes.Status400BadRequest);
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         return group;
     }
@@ -37,23 +38,15 @@ public static class DeleteEndpoint
         if (entityId == Guid.Empty)
             return Results.BadRequest("Entity ID is required.");
 
-        var resolvedType = FileOwners.FindType(entityType);
-        if (resolvedType is null)
-            return Results.BadRequest($"Entity does not support file attachments: {entityType}");
-
-        var entity = await db.FindAsync(resolvedType, [entityId], cancellationToken);
-        if (entity is null)
-            return Results.BadRequest($"Entity not found: {entityType} with ID {entityId}");
-        if (entity is not IHasStoredFiles hasFilesEntity)
-            return Results.BadRequest($"Entity does not support file attachments: {entityType}");
+        var owner = await FileOwners.LoadAsync(db, entityType, entityId, cancellationToken);
 
         // Only attached files are deletable. The thumbnail lives outside the Files collection and is
         // replaced through the asset edit flow, so it must not be reachable from here.
-        var storedFile = hasFilesEntity.Files.FirstOrDefault(f => f.Id == fileId);
+        var storedFile = owner.Files.FirstOrDefault(f => f.Id == fileId);
         if (storedFile is null)
             return Results.BadRequest($"File ID {fileId} is not associated with entity {entityType} with ID {entityId}");
 
-        hasFilesEntity.Files.Remove(storedFile);
+        owner.Files.Remove(storedFile);
         await db.SaveChangesAsync(cancellationToken);
 
         // The metadata row is already gone, so the caller can never retry this object key. Log it

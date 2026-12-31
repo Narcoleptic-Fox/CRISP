@@ -13,18 +13,16 @@ internal static class FileOwners
     private static readonly IReadOnlyList<Type> Types =
         [.. typeof(IHasStoredFiles).Assembly.GetTypes().Where(t => typeof(IHasStoredFiles).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract)];
 
-    /// <summary>Resolves a name such as <c>Item</c> or <c>ItemEntity</c>, or returns <c>null</c>.</summary>
-    public static Type? FindType(string entityType)
-    {
-        var name = entityType.Contains("Entity") ? entityType : $"{entityType}Entity";
-        return Types.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-    }
-
     /// <summary>Loads the owner, tracked, or refuses the request when there is none.</summary>
+    /// <param name="db">The database the owner is in.</param>
+    /// <param name="entityType">Its type, such as <c>Item</c> or <c>ItemEntity</c>.</param>
+    /// <param name="id">Its id.</param>
+    /// <param name="cancellationToken">A token that cancels the lookup.</param>
     public static async Task<IHasStoredFiles> LoadAsync(
         ApplicationDbContext db, string entityType, Guid id, CancellationToken cancellationToken)
     {
-        var type = FindType(entityType)
+        var name = entityType.Contains("Entity") ? entityType : $"{entityType}Entity";
+        var type = Types.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
             ?? throw RejectedException.Invalid($"Entity does not support file attachments: {entityType}");
 
         return await db.FindAsync(type, [id], cancellationToken) as IHasStoredFiles

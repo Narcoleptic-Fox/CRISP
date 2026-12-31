@@ -3,6 +3,7 @@ using CRISP.Server.Data;
 using CRISP.Server.Data.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using CRISP.Server.Authentication;
 using CRISP.Server.Common;
 using System.Security.Claims;
 
@@ -94,5 +95,14 @@ internal sealed class CurrentUserService : ICurrentUser
                               .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
         return entity?.ToUser();
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<(Guid Id, string Name)?> GetCaller(CancellationToken cancellationToken = default)
+    {
+        if (Guid.TryParse(_contextAccessor.HttpContext?.User.FindFirstValue(ApiKeyAuthOptions.KeyIdClaim), out var apiKeyId))
+            return (apiKeyId, Username);
+
+        return await Get(cancellationToken) is { } user ? (user.Id, user.Username) : null;
     }
 }

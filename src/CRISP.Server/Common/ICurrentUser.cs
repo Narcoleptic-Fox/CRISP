@@ -22,4 +22,10 @@ public interface ICurrentUser
     /// Returns null when the caller is an API key or no matching account exists.
     /// </summary>
     ValueTask<User?> Get(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Resolves who is calling, by id and name: the user's account, or the API key itself.
+    /// Returns null when the caller has neither.
+    /// </summary>
+    ValueTask<(Guid Id, string Name)?> GetCaller(CancellationToken cancellationToken = default);
 }

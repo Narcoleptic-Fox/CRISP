@@ -43,21 +43,25 @@ public sealed class StorageEndpointTests(IntegrationTestFixture fixture)
         //#endif
         var client = fixture.CreateClient(editor);
         var created = await client.PostAsJsonAsync("/api/v1/Items", new CreateItem { Name = "Wrench" }, Ct);
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (client, await created.Content.ReadFromJsonAsync<Guid>(Ct));
     }
+
+    private static CreatePresignedUploadUrl UploadTo(Guid itemId) =>
+        new()
+        {
+            EntityType = "Item",
+            EntityId = itemId,
+            OriginalFileName = "manual.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 5,
+        };
 
     private static async Task<PendingUpload> UploadAsync(HttpClient client, Guid itemId)
     {
         var response = await client.PostAsJsonAsync(
             "/api/v1/Storage/upload",
-            new CreatePresignedUploadUrl
-            {
-                EntityType = "Item",
-                EntityId = itemId,
-                OriginalFileName = "manual.pdf",
-                ContentType = "application/pdf",
-                SizeBytes = 5,
-            },
+            UploadTo(itemId),
             Ct
         );
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -132,20 +136,31 @@ public sealed class StorageEndpointTests(IntegrationTestFixture fixture)
     public async Task AnUnknownOwner_IsRefusedBeforeAnythingIsUploaded()
     {
         var (client, _) = await ItemAsync();
-        var command = new CreatePresignedUploadUrl
-        {
-            EntityType = "Item",
-            EntityId = Guid.NewGuid(),
-            OriginalFileName = "manual.pdf",
-            ContentType = "application/pdf",
-            SizeBytes = 5,
-        };
+        var command = UploadTo(Guid.NewGuid());
 
         (await client.PostAsJsonAsync("/api/v1/Storage/upload", command, Ct)).StatusCode.ShouldBe(
             HttpStatusCode.NotFound
         );
         (await client.PostAsJsonAsync("/api/v1/Storage/upload", command with { EntityType = "Nothing" }, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact(Timeout = 120_000)]
+    public async Task AnAttachedFile_CanBeDownloadedAndDeleted()
+    {
+        var (client, itemId) = await ItemAsync();
+        var upload = await UploadAsync(client, itemId);
+        await AttachAsync(client, itemId, upload.ScratchKey);
+        var file = (await FilesAsync(client, itemId)).ShouldHaveSingleItem();
+        var download = new CreatePresignedDownloadUrl { EntityType = "Item", EntityId = itemId, FileId = file.Id };
+
+        (await client.PutAsJsonAsync("/api/v1/Storage/download", download, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.PutAsJsonAsync("/api/v1/Storage/download", download with { EntityId = Guid.NewGuid() }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.DeleteAsync($"/api/v1/Storage/{file.Id}?entityType=Item&entityId={itemId}", Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await FilesAsync(client, itemId)).ShouldBeEmpty();
     }
 
     // Any key outside the caller's own scratch folder, a file that is already attached included.
