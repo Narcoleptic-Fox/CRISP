@@ -370,27 +370,42 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
             Ct
         );
 
-        var messages = await client.GetFromJsonAsync<List<JsonElement>>(
-            $"/api/v1/Items/{id}/activity",
-            Json,
-            Ct
-        );
-
-        messages.ShouldNotBeNull();
-        var contents = messages
-            .Select(m =>
-                string.Join(
-                    "\n",
-                    m.GetProperty("content").EnumerateArray().Select(l => l.GetString())
-                )
-            )
-            .ToList();
         var actor = "System";
         //#if (IncludeAuth)
         actor = "editor@crisp.test";
         //#endif
-        contents.ShouldContain(c => c.Contains($"{actor} Added Item"));
-        contents.ShouldContain(c => c.Contains("Name: 'Wrench' → 'Torque wrench'"));
+        (await IntegrationTestFixture.ActivityAsync(client, $"/api/v1/Items/{id}", Ct)).ShouldBe(
+            [$"{actor} Modified Item with\nName: 'Wrench' → 'Torque wrench'", $"{actor} Added Item"]
+        );
+    }
+
+    // An archived record can still be edited, and the feed has to say what was edited.
+    [Fact(Timeout = 120_000)]
+    public async Task Activity_RecordsEditsToAnArchivedItem()
+    {
+        var client = await EditorAsync();
+        var id = await CreateAsync(client, "Wrench");
+        await SetArchivedAsync(id, archived: true, "Torque wrench");
+        await client.PutAsJsonAsync($"/api/v1/Items/{id}", new UpdateItem { Name = "Spanner", IsActive = true }, Ct);
+        await SetArchivedAsync(id, archived: false);
+
+        var activity = await IntegrationTestFixture.ActivityAsync(client, $"/api/v1/Items/{id}", Ct);
+
+        activity.Count.ShouldBe(4);
+        activity[0].ShouldBe("System Restored Item");
+        activity[1].ShouldEndWith("Modified Item with\nName: 'Torque wrench' → 'Spanner'");
+        activity[2].ShouldBe("System Archived Item with\nName: 'Wrench' → 'Torque wrench'");
+        activity[3].ShouldEndWith("Added Item");
+    }
+
+    private async Task SetArchivedAsync(Guid id, bool archived, string? name = null)
+    {
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var item = await db.Set<ItemEntity>().SingleAsync(i => i.Id == id, Ct);
+        item.IsArchived = archived;
+        item.Name = name ?? item.Name;
+        await db.SaveChangesAsync(Ct);
     }
 
     // Delete is a soft delete: the row stays, the query filter hides it, the API says 404.

@@ -151,6 +151,32 @@ public sealed class IdentityEndpointTests(IntegrationTestFixture fixture)
         (await client.GetAsync("/api/v1/Users/names", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    // Who was given which role, and by whom, is the question an access review asks.
+    [Fact(Timeout = 120_000)]
+    public async Task ChangesToAUser_AreRecorded_AndOnlyAnAdminCanReadThem()
+    {
+        await fixture.ResetDatabaseAsync();
+        var admin = fixture.CreateClient(await fixture.SeedUserAsync(Roles.Admin));
+        var created = await admin.PostAsJsonAsync(
+            "/api/v1/Users",
+            new CreateUser { Username = "ann", Email = "ann@crisp.test", Role = Roles.Viewer, IsActive = true },
+            Ct
+        );
+        var id = await created.Content.ReadFromJsonAsync<Guid>(Json, Ct);
+        await admin.PutAsJsonAsync(
+            "/api/v1/Users",
+            new UpdateUser { Id = id, Username = "ann", Email = "ann@crisp.test", Role = Roles.Editor, IsActive = true },
+            Ct
+        );
+        var resource = $"/api/v1/Users/{id}";
+
+        (await IntegrationTestFixture.ActivityAsync(admin, resource, Ct)).ShouldBe(
+            ["admin@crisp.test Modified User with\nRole: 'Viewer' → 'Editor'", "admin@crisp.test Added User"]
+        );
+        var ann = fixture.CreateClient("ann@crisp.test");
+        (await ann.GetAsync($"{resource}/activity", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     [Fact(Timeout = 120_000)]
     public async Task Admin_CannotProvisionADuplicateEmail()
     {

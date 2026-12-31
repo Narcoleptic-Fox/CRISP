@@ -1,3 +1,4 @@
+using CRISP.Core.Audit;
 //#if (IncludeAuth)
 using CRISP.Core.Identity;
 //#endif
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net.Http.Json;
 
 namespace CRISP.Server.Tests.TestSupport;
 
@@ -102,6 +104,14 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
             .Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
             .Select(response => response.StatusCode)
             .ToList();
+
+    /// <summary>A record's activity feed, newest first, each entry's lines joined by a line feed.</summary>
+    /// <param name="resource">The record's address, such as <c>/api/v1/Items/{id}</c>.</param>
+    public static async Task<List<string>> ActivityAsync(HttpClient client, string resource, CancellationToken token)
+    {
+        var messages = await client.GetFromJsonAsync<List<SystemMessage>>($"{resource}/activity", token);
+        return [.. messages.ShouldNotBeNull().Select(message => string.Join("\n", message.Content))];
+    }
 
     public async ValueTask DisposeAsync()
     {
