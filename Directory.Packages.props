@@ -23,6 +23,8 @@
     <PackageVersion Include="Aspire.Hosting.MySql" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="13.6.5" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
+    <!-- Aspire.Hosting asks for 18.1.0, which has GHSA-r5w3-c3gf-w53h. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
@@ -78,9 +80,5 @@
     <PackageVersion Include="Testcontainers.MsSql" Version="4.16.0" />
 <!--#endif-->
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.2" />
-<!--#if (IsTemplateRepository)-->
-    <!-- Template smoke tests only: strict YAML parse of generated workflows (GitHub rejects duplicate keys). -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
-<!--#endif-->
   </ItemGroup>
 </Project>
