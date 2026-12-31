@@ -1,8 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
+import type { AttachFile } from '@/api/attach-file'
 import type { CreatePresignedDownloadUrl } from '@/api/create-presigned-download-url'
 import type { CreatePresignedUploadUrl } from '@/api/create-presigned-upload-url'
+import type { PendingUpload } from '@/api/pending-upload'
 import type { PresignedUrl } from '@/api/presigned-url'
+import type { StoredFile } from '@/api/stored-file'
 import { ITEMS_QUERY_KEY } from '@/features/items/useItems'
 
 // The Core entity type name (without the "Entity" suffix) that owns the files.
@@ -16,8 +19,8 @@ export interface UploadFileInput {
   file: File
 }
 
-// Two-step upload: the server returns a presigned URL and records the file
-// metadata; the client then PUTs the bytes directly to object storage.
+// The server issues a scratch key and a presigned URL, the bytes go straight to object storage, and
+// only then is the file attached. A failed upload therefore leaves nothing behind on the entity.
 async function upload({ entityType, entityId, file }: UploadFileInput): Promise<void> {
   const command: CreatePresignedUploadUrl = {
     entityType,
@@ -27,24 +30,30 @@ async function upload({ entityType, entityId, file }: UploadFileInput): Promise<
     sizeBytes: file.size,
     expiresInMinutes: 15,
   }
-  const presigned = await apiFetch<PresignedUrl>('/api/v1/Storage/upload', {
+  const { scratchKey, upload: target } = await apiFetch<PendingUpload>('/api/v1/Storage/upload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(command),
   })
 
-  // An empty url means the server's storage provider is the no-op stub — the
-  // metadata row was still recorded, so surface success without PUTting.
-  if (!presigned.url) return
-
-  const response = await fetch(presigned.url, {
-    method: presigned.method,
-    headers: presigned.requiredHeaders,
-    body: file,
-  })
-  if (!response.ok) {
-    throw new Error(`Upload failed (${response.status})`)
+  // An empty url means the server's storage provider is the no-op stub: there is nowhere to PUT.
+  if (target.url) {
+    const response = await fetch(target.url, {
+      method: target.method,
+      headers: target.requiredHeaders,
+      body: file,
+    })
+    if (!response.ok) {
+      throw new Error(`Upload failed (${response.status})`)
+    }
   }
+
+  const attachment: AttachFile = { entityType, entityId, scratchKey, originalFileName: file.name }
+  await apiFetch<StoredFile>('/api/v1/Storage/attach', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(attachment),
+  })
 }
 
 export interface DownloadFileInput {
@@ -103,7 +112,8 @@ export function useUploadItemFiles() {
         await upload({ entityType: ENTITY_TYPE, entityId: itemId, file })
       }
     },
-    onSuccess: () => {
+    // Also after a failure: the files before the failed one are attached.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ITEMS_QUERY_KEY })
     },
   })

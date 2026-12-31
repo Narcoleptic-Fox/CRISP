@@ -20,6 +20,11 @@ public sealed class ApiKeyAuthOptions : AuthenticationSchemeOptions
     public const string HeaderName = "X-API-Key";
 
     /// <summary>
+    /// The claim that carries the id of the API key that authenticated the request.
+    /// </summary>
+    public const string KeyIdClaim = "api_key_id";
+
+    /// <summary>
     /// Computes the persisted hash for an API key value.
     /// </summary>
     /// <param name="apiKey">The raw API key value.</param>

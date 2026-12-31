@@ -11,6 +11,7 @@ using CRISP.Core.Items;
 using CRISP.Core.Storage;
 using CRISP.Server.Data;
 using CRISP.Server.Data.Entities;
+using CRISP.Server.Data.ValueObjects;
 using CRISP.Server.Common;
 using CRISP.Server.Tests.TestSupport;
 using Microsoft.AspNetCore.Hosting;
@@ -433,19 +434,19 @@ public sealed class ItemEndpointTests(IntegrationTestFixture fixture)
     {
         var client = await EditorAsync();
         var id = await CreateAsync(client, "Wrench");
-        var upload = await client.PostAsJsonAsync(
-            "/api/v1/Storage/upload",
-            new CreatePresignedUploadUrl
+        await using (var setup = fixture.Factory.Services.CreateAsyncScope())
+        {
+            var setupDb = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var owner = await setupDb.Set<ItemEntity>().SingleAsync(i => i.Id == id, Ct);
+            owner.Files.Add(new StoredFileObject
             {
-                EntityType = "Item",
-                EntityId = id,
                 OriginalFileName = "manual.pdf",
                 ContentType = "application/pdf",
-                SizeBytes = 5,
-            },
-            Ct
-        );
-        upload.StatusCode.ShouldBe(HttpStatusCode.OK);
+                ObjectKey = "Items/manual.pdf",
+                UploadedBy = "editor",
+            });
+            await setupDb.SaveChangesAsync(Ct);
+        }
 
         await client.DeleteAsync($"/api/v1/Items/{id}", Ct);
 

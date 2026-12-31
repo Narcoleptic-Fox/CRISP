@@ -26,7 +26,7 @@ builder.Services.AddValidatorsFromAssemblies([typeof(CreateCommand).Assembly, ty
 - **REST also checks at the edge.** `MapFeatures` puts `.WithValidation()` on the route group. The
   filter validates each endpoint argument and returns `Results.ValidationProblem(errors)` before
   the handler runs. It is the only check for an endpoint that takes a validated request but calls
-  no command service, such as `UploadEndpoint`.
+  no command service, such as `DownloadEndpoint`.
 - An ordinary REST call is therefore validated twice. That is intended: validators hold only shape
   and length rules, so keep them free of I/O.
 - **Services do not call validators.** By the time `Send` runs, shape and length rules have passed;
