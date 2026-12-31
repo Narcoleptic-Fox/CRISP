@@ -5,8 +5,10 @@ import {
 } from '@azure/msal-browser'
 
 const instance = 'https://login.microsoftonline.com'
-const tenantId = 'tenantId'
-const clientId = 'clientId'
+// From the app registration, and the same values as the server's AzureAd section. The fallbacks are
+// placeholders, so sign-in fails at Entra until both variables are set.
+const tenantId = import.meta.env.VITE_ENTRA_TENANT_ID?.trim() || 'tenantId'
+const clientId = import.meta.env.VITE_ENTRA_CLIENT_ID?.trim() || 'clientId'
 // Entra requires the redirect URI to exactly match a value registered on the
 // app registration. The origin is taken from the running site so a single
 // build works across dev/staging/prod; only the path differs and is dictated
