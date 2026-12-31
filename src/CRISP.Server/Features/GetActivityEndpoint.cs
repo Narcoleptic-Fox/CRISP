@@ -13,7 +13,7 @@ namespace CRISP.Server.Features;
 public static class GetActivityEndpoint
 {
     public static RouteGroupBuilder Map<TEntity>(this RouteGroupBuilder group)
-        where TEntity : BaseAuditableEntity
+        where TEntity : class, IAudited
     {
         var entityType = typeof(TEntity).Name.Replace("Entity", "");
         group.MapGet("/{Id}/activity", HandleAsync<TEntity>)
@@ -33,7 +33,7 @@ public static class GetActivityEndpoint
         [FromServices] ApplicationDbContext db,
         [AsParameters] ActivityPage page,
         CancellationToken cancellationToken = default)
-        where TEntity : BaseAuditableEntity
+        where TEntity : class, IAudited
     {
         var entityType = typeof(TEntity).Name.Replace("Entity", "");
         var entities = from e in db.Set<SystemMessageEntity>().AsNoTracking()

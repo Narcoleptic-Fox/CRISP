@@ -186,4 +186,5 @@ command before validation ran (see validation-and-errors.md), so the body never 
 ## Per-entity activity
 
 `GetActivityEndpoint.Map<ItemEntity>(group)` adds `GET /{Id}/activity`, the audit rows the
-`AuditLogInterceptor` wrote for that entity, newest first. Every auditable feature maps it.
+`AuditLogInterceptor` wrote for that entity, newest first. Every audited feature maps it; the one for users
+is admin-only.

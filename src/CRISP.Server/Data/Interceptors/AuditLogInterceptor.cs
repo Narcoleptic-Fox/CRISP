@@ -14,7 +14,20 @@ namespace CRISP.Server.Data.Interceptors
     /// </summary>
     public sealed class AuditLogInterceptor : SaveChangesInterceptor
     {
+        /// <summary>Stamps the interceptor sets itself, and flags the entry's verb already reports.</summary>
+        private static readonly HashSet<string> NotListed =
+        [
+            nameof(BaseAuditableEntity.CreatedOn),
+            nameof(BaseAuditableEntity.CreatedBy),
+            nameof(BaseAuditableEntity.UpdatedOn),
+            nameof(BaseAuditableEntity.UpdatedBy),
+            nameof(BaseAuditableEntity.ArchivingReason),
+            nameof(BaseAuditableEntity.IsArchived),
+            nameof(BaseAuditableEntity.IsDeleted),
+        ];
+
         private readonly IHttpContextAccessor _httpContextAccessor;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="AuditLogInterceptor"/> class.
         /// </summary>
@@ -57,61 +70,39 @@ namespace CRISP.Server.Data.Interceptors
             var currentUser = _httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "System";
 
             var messagesToAdd = new List<SystemMessageEntity>();
-            foreach (EntityEntry<BaseAuditableEntity> entry in context.ChangeTracker.Entries<BaseAuditableEntity>())
+            foreach (EntityEntry<IAudited> entry in context.ChangeTracker.Entries<IAudited>())
             {
-                string message = "";
+                if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                    continue;
+
                 DateTime changedTime = DateTime.UtcNow;
-                switch (entry.State)
+                if (entry.Entity is BaseAuditableEntity stamped)
                 {
-                    case EntityState.Added:
-                        entry.Entity.CreatedOn = entry.Entity.UpdatedOn = changedTime;
-                        entry.Entity.CreatedBy = entry.Entity.UpdatedBy = currentUser;
-
-                        message = $"{currentUser} Added {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()}";
-                        break;
-                    case EntityState.Modified:
-                        {
-                            entry.Entity.UpdatedOn = changedTime;
-                            entry.Entity.UpdatedBy = currentUser;
-                            if (CheckDeleted(entry, currentUser, out string? deleteMessage))
-                            {
-                                message = deleteMessage!;
-                                break;
-                            }
-                            else if (CheckArchived(entry, currentUser, out string? archiveMessage))
-                            {
-                                message = archiveMessage!;
-                                break;
-                            }
-                            else
-                            {
-                                string changes = GetChangeMessage(entry);
-                                // Nothing auditable actually changed — e.g. an inventory stock op only
-                                // bumped the concurrency token (skipped by GetChangeMessage). Skip the
-                                // empty "Modified X with" noise row; the UpdatedOn/UpdatedBy stamps above
-                                // still apply, and the movement ledger records what actually happened.
-                                if (string.IsNullOrWhiteSpace(changes))
-                                    continue;
-
-                                message = string.Join(Environment.NewLine,
-                                    $"{currentUser} Modified {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()} with",
-                                    changes);
-                            }
-                        }
-                        break;
-                    case EntityState.Deleted:
-                        entry.Entity.UpdatedOn = changedTime;
-                        entry.Entity.UpdatedBy = currentUser;
-                        message = $"{currentUser} Deleted {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()} with information {JsonSerializer.Serialize(entry.Entity)}";
-                        break;
-                    default:
-                        continue;
+                    stamped.UpdatedOn = changedTime;
+                    stamped.UpdatedBy = currentUser;
+                    if (entry.State == EntityState.Added)
+                    {
+                        stamped.CreatedOn = changedTime;
+                        stamped.CreatedBy = currentUser;
+                    }
                 }
+
+                string entityType = entry.Entity.GetType().Name.Replace("Entity", "");
+                string entityName = entityType.Titleize();
+                string? change = entry.State switch
+                {
+                    EntityState.Added => $"Added {entityName}",
+                    EntityState.Deleted => $"Deleted {entityName} with information {JsonSerializer.Serialize<object>(entry.Entity)}",
+                    _ => DescribeUpdate(entry, entityName),
+                };
+
+                if (change is null)
+                    continue;
 
                 var systemMessage = new SystemMessageEntity
                 {
-                    Content = message,
-                    EntityType = entry.Entity.GetType().Name.Replace("Entity", ""),
+                    Content = $"{currentUser} {change}",
+                    EntityType = entityType,
                     EntityId = entry.Entity.Id,
                     Timestamp = changedTime,
                 };
@@ -123,54 +114,42 @@ namespace CRISP.Server.Data.Interceptors
             }
         }
 
-        private bool CheckDeleted(EntityEntry<BaseAuditableEntity> entry, string currentUser, out string? message)
+        /// <summary>
+        /// Describes an update, or returns <c>null</c> when nothing worth recording changed, such as a
+        /// save that only bumped a concurrency token.
+        /// </summary>
+        private static string? DescribeUpdate(EntityEntry entry, string entityName)
         {
-            message = null;
-            object? oldValue = entry.OriginalValues[nameof(BaseAuditableEntity.IsDeleted)];
-            object? newValue = entry.CurrentValues[nameof(BaseAuditableEntity.IsDeleted)];
-            if (CheckIfRestored(entry, oldValue, newValue, currentUser, out string? isRestored))
-                message = isRestored;
-            else if (entry.Entity.IsDeleted)
-                message = $"{currentUser} Deleted {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()}";
+            // Only a flag that changed in this save counts. An archived record that is edited later is
+            // still archived, and calling that edit "Archived" would hide what was edited.
+            string? verb = null;
+            if (entry.Entity is BaseAuditableEntity entity)
+            {
+                if (HasChanged(entry.Property(nameof(BaseAuditableEntity.IsDeleted))))
+                    verb = entity.IsDeleted ? "Deleted" : "Restored";
+                else if (HasChanged(entry.Property(nameof(BaseAuditableEntity.IsArchived))))
+                    verb = entity.IsArchived ? "Archived" : "Restored";
+            }
 
-            return message != null;
+            string changes = GetChangeMessage(entry);
+            if (changes.Length == 0)
+                return verb is null ? null : $"{verb} {entityName}";
+
+            return string.Join(Environment.NewLine, $"{verb ?? "Modified"} {entityName} with", changes);
         }
 
-        private bool CheckArchived(EntityEntry<BaseAuditableEntity> entry, string currentUser, out string? message)
-        {
-            message = null;
-            object? oldValue = entry.OriginalValues[nameof(BaseAuditableEntity.IsArchived)];
-            object? newValue = entry.CurrentValues[nameof(BaseAuditableEntity.IsArchived)];
-            if (CheckIfRestored(entry, oldValue, newValue, currentUser, out string? isRestored))
-                message = isRestored;
-            else if (entry.Entity.IsArchived)
-                message = $"{currentUser} Archived {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()}";
+        private static bool HasChanged(PropertyEntry property) =>
+            !Equals(property.OriginalValue, property.CurrentValue);
 
-            return message != null;
-        }
-
-        private bool CheckIfRestored(EntityEntry<BaseAuditableEntity> entry, object? oldValue, object? newValue, string currentUser, out string? message)
-        {
-            message = null;
-            if (oldValue?.Equals(newValue) == false && newValue is bool newBool && !newBool)
-                message = $"{currentUser} Restored {entry.Entity.GetType().Name.Replace("Entity", "").Titleize()}";
-
-            return message != null;
-        }
-
-        private string GetChangeMessage(EntityEntry<BaseAuditableEntity> entry)
+        private static string GetChangeMessage(EntityEntry entry)
         {
             var changeBuilder = new StringBuilder();
             foreach (PropertyEntry property in entry.Properties)
             {
-                if (property.Metadata.Name == nameof(BaseAuditableEntity.CreatedOn) ||
-                    property.Metadata.Name == nameof(BaseAuditableEntity.UpdatedOn) ||
-                    property.Metadata.Name == nameof(BaseAuditableEntity.ArchivingReason) ||
-                    property.Metadata.Name == nameof(BaseAuditableEntity.IsArchived) ||
-                    property.Metadata.Name == nameof(BaseAuditableEntity.IsDeleted))
+                if (NotListed.Contains(property.Metadata.Name))
                     continue;
                 // Skip unchanged properties
-                if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue))
+                if (property.IsModified && HasChanged(property))
                 {
                     // Skip concurrency tokens and shadow properties
                     if (property.Metadata.IsConcurrencyToken || property.Metadata.IsShadowProperty())
