@@ -13,8 +13,8 @@
     "format:check": "prettier --check \"*.{json,js,ts,md}\" \"src/**/*.{ts,tsx,css}\"",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run --passWithNoTests",
-    "test:coverage": "vitest run --coverage --passWithNoTests",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

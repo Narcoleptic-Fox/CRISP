@@ -32,7 +32,8 @@ internal sealed class S3ObjectStorage(IOptions<ObjectStorageOptions> options, IL
             Key = objectKey,
             Verb = HttpVerb.PUT,
             ContentType = request.ContentType,
-            Expires = expiresAt.UtcDateTime
+            Expires = expiresAt.UtcDateTime,
+            Protocol = PresignedProtocol
         };
 
         var url = await client.GetPreSignedURLAsync(presignedRequest);
@@ -64,7 +65,8 @@ internal sealed class S3ObjectStorage(IOptions<ObjectStorageOptions> options, IL
             BucketName = _options.BucketName,
             Key = objectKey,
             Verb = HttpVerb.GET,
-            Expires = expiresAt.UtcDateTime
+            Expires = expiresAt.UtcDateTime,
+            Protocol = PresignedProtocol
         };
 
         // Force the browser to save (rather than inline-render) by signing a
@@ -183,6 +185,11 @@ internal sealed class S3ObjectStorage(IOptions<ObjectStorageOptions> options, IL
         var encoded = Uri.EscapeDataString(fileName);
         return $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}";
     }
+
+    // The SDK signs https whatever the service address says, and a local S3-compatible server on plain
+    // http then cannot be reached with the URL.
+    private Protocol PresignedProtocol =>
+        _options.ServiceUrl?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true ? Protocol.HTTP : Protocol.HTTPS;
 
     private DateTimeOffset GetExpiresAt(int expiresInMinutes)
     {

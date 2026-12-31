@@ -284,6 +284,8 @@ public sealed class TemplateSmokeTests : IDisposable
                 .Count()
                 .ShouldBeGreaterThan(10, "TypeGen did not generate the client contracts");
             await Run("npx", "tsc --noEmit", client);
+            // Fails when the options left no test behind, as well as when one fails.
+            await Run("npm", "run test:run", client);
         }
     }
 

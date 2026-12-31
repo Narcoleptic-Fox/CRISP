@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { ApiError } from '@/lib/api'
+import { showFormError } from '@/lib/problem'
 import type { Item } from '@/api/item'
 import { useCreateItem, useUpdateItem } from './useItemMutations'
 import { useItemOwnerNames } from './useItemOwnerNames'
@@ -87,7 +87,7 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
             toast.success(`Updated ${values.name}`)
             onOpenChange(false)
           },
-          onError: (error) => toast.error(extractErrorMessage(error, 'Could not update item')),
+          onError: (error) => showFormError(form, error, 'Could not update item'),
         },
       )
     } else {
@@ -98,7 +98,7 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
             toast.success(`Created ${values.name}`)
             onOpenChange(false)
           },
-          onError: (error) => toast.error(extractErrorMessage(error, 'Could not create item')),
+          onError: (error) => showFormError(form, error, 'Could not create item'),
         },
       )
     }
@@ -209,12 +209,4 @@ export function ItemFormDialog({ open, onOpenChange, item }: ItemFormDialogProps
       </DialogContent>
     </Dialog>
   )
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.body && typeof error.body === 'object') {
-    const body = error.body as { detail?: string; title?: string }
-    return body.detail ?? body.title ?? fallback
-  }
-  return fallback
 }

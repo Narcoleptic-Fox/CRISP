@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
-import { ApiError } from '@/lib/api'
+import { showFormError } from '@/lib/problem'
 import { Roles } from '@/api/roles'
 import type { User } from '@/api/user'
 import { useCreateUser, useUpdateUser } from './useUserMutations'
@@ -56,6 +56,9 @@ const ROLE_OPTIONS = [
   { value: Roles.Editor, label: 'Editor' },
   { value: Roles.Admin, label: 'Admin' },
 ] as const
+
+// The server knows one username where the form asks for two names.
+const SERVER_FIELDS = { Username: 'lastName' } as const
 
 // Username canonical format is "Lastname, Firstname" so it sorts and displays
 // consistently across the app.
@@ -133,7 +136,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             onOpenChange(false)
           },
           onError: (error) => {
-            toast.error(extractErrorMessage(error, 'Could not update user'))
+            showFormError(form, error, 'Could not update user', SERVER_FIELDS)
           },
         },
       )
@@ -144,7 +147,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
           onOpenChange(false)
         },
         onError: (error) => {
-          toast.error(extractErrorMessage(error, 'Could not create user'))
+          showFormError(form, error, 'Could not create user', SERVER_FIELDS)
         },
       })
     }
@@ -275,12 +278,4 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       </DialogContent>
     </Dialog>
   )
-}
-
-function extractErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.body && typeof error.body === 'object') {
-    const body = error.body as { detail?: string; title?: string }
-    return body.detail ?? body.title ?? fallback
-  }
-  return fallback
 }
