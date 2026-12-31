@@ -35,13 +35,19 @@ import { Roles } from '@/api/roles'
 import type { User } from '@/api/user'
 import { useCreateUser, useUpdateUser } from './useUserMutations'
 
-const formSchema = z.object({
-  firstName: z.string().trim().min(1, 'First name is required').max(50),
-  lastName: z.string().trim().min(1, 'Last name is required').max(50),
-  email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
-  role: z.nativeEnum(Roles),
-  isActive: z.boolean(),
-})
+const formSchema = z
+  .object({
+    firstName: z.string().trim().min(1, 'First name is required').max(50),
+    lastName: z.string().trim().min(1, 'Last name is required').max(50),
+    email: z.string().trim().min(1, 'Email is required').email('Invalid email'),
+    role: z.nativeEnum(Roles),
+    isActive: z.boolean(),
+  })
+  // The server stores the two as one username, which may hold 100 characters.
+  .refine((v) => formatUsername(v.firstName, v.lastName).length <= 100, {
+    path: ['lastName'],
+    message: 'First and last name are too long together',
+  })
 
 type FormValues = z.infer<typeof formSchema>
 
@@ -56,9 +62,6 @@ const ROLE_OPTIONS = [
   { value: Roles.Editor, label: 'Editor' },
   { value: Roles.Admin, label: 'Admin' },
 ] as const
-
-// The server knows one username where the form asks for two names.
-const SERVER_FIELDS = { Username: 'lastName' } as const
 
 // Username canonical format is "Lastname, Firstname" so it sorts and displays
 // consistently across the app.
@@ -136,7 +139,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             onOpenChange(false)
           },
           onError: (error) => {
-            showFormError(form, error, 'Could not update user', SERVER_FIELDS)
+            showFormError(form, error, 'Could not update user')
           },
         },
       )
@@ -147,7 +150,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
           onOpenChange(false)
         },
         onError: (error) => {
-          showFormError(form, error, 'Could not create user', SERVER_FIELDS)
+          showFormError(form, error, 'Could not create user')
         },
       })
     }

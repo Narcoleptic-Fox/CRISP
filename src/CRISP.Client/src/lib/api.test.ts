@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, apiFetch } from './api'
 
 vi.mock('@/auth/msalConfig', () => ({
@@ -12,11 +12,8 @@ vi.mock('@/auth/msalConfig', () => ({
 const server = vi.fn<typeof fetch>()
 
 beforeEach(() => {
-  server.mockReset()
   vi.stubGlobal('fetch', server)
 })
-
-afterEach(() => vi.unstubAllGlobals())
 
 it('signs the request and keeps the headers it was given', async () => {
   server.mockResolvedValue(Response.json({ id: 1 }))

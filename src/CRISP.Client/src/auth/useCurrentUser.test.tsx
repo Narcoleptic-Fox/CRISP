@@ -1,19 +1,11 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Roles } from '@/api/roles'
 import { ApiError, apiFetch } from '@/lib/api'
 import { createWrapper } from '@/test/render'
 import { useCanWrite, useCurrentUser } from './useCurrentUser'
 
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
-  apiFetch: vi.fn(),
-}))
-
-// In braces: vitest runs whatever beforeEach returns as a cleanup, and would call the mock.
-beforeEach(() => {
-  vi.mocked(apiFetch).mockReset()
-})
+vi.mock('@/lib/api')
 
 function setup() {
   return renderHook(() => ({ user: useCurrentUser(), canWrite: useCanWrite() }), {

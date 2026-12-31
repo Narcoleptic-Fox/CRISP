@@ -7,15 +7,11 @@ import { renderWithQuery } from '@/test/render'
 import { ItemFormDialog } from './item-form-dialog'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
-  apiFetch: vi.fn(),
-}))
+vi.mock('@/lib/api')
 
 let answerCreate: () => Promise<unknown>
 
 beforeEach(() => {
-  vi.clearAllMocks()
   answerCreate = () => Promise.resolve('new-id')
   vi.mocked(apiFetch).mockImplementation((_path, init) =>
     init?.method === 'POST' ? answerCreate() : Promise.resolve([]),

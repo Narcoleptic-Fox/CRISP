@@ -32,6 +32,6 @@ nav_order: 3
 | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` | Component tests that interact the way a user does |
 | `jsdom` | The DOM for those tests |
 
-Tests sit beside the file they test, as `*.test.ts` or `*.test.tsx`. They replace `apiFetch` and leave
-everything above it real, so a test of a form also covers its hook. `src/test/render.tsx` supplies a
+Tests sit beside the file they test, as `*.test.ts` or `*.test.tsx`. `vi.mock('@/lib/api')` replaces
+`apiFetch` and leaves everything above it real, so a test of a form also covers its hook. `src/test/render.tsx` supplies a
 query client. A run that finds no tests fails.

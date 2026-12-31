@@ -8,10 +8,7 @@ import { ItemDetailPage } from './item-detail'
 
 // Replaced whole, because an app without sign-in has no roles to answer with.
 vi.mock('@/auth/useCurrentUser', () => ({ useCanWrite: () => true }))
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
-  apiFetch: vi.fn(),
-}))
+vi.mock('@/lib/api')
 
 const answers: Record<string, unknown> = {
   '/api/v1/Items/1': { id: '1', name: 'Wrench', isActive: true, files: [] },
@@ -19,9 +16,7 @@ const answers: Record<string, unknown> = {
 }
 
 beforeEach(() => {
-  vi.mocked(apiFetch)
-    .mockReset()
-    .mockImplementation(async (path) => answers[path] ?? [])
+  vi.mocked(apiFetch).mockImplementation(async (path) => answers[path] ?? [])
 })
 
 // Picks a file the way a browser does: `files` is one live list, and clearing the input empties it.

@@ -1,34 +1,27 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiFetch } from '@/lib/api'
 import { createWrapper } from '@/test/render'
 import { useUploadItemFiles } from './useUploadFile'
 
-vi.mock('@/lib/api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/api')>()),
-  apiFetch: vi.fn(),
-}))
+vi.mock('@/lib/api')
 
 const storage = vi.fn<typeof fetch>()
 let uploadUrl: string
 
 beforeEach(() => {
   uploadUrl = 'https://bucket.test/scratch/1.pdf?signed'
-  storage.mockReset().mockImplementation(async () => new Response())
+  storage.mockImplementation(async () => new Response())
   vi.stubGlobal('fetch', storage)
-  vi.mocked(apiFetch)
-    .mockReset()
-    .mockImplementation(async (path) =>
-      path.endsWith('/upload')
-        ? {
-            scratchKey: 'scratch/1.pdf',
-            upload: { url: uploadUrl, method: 'PUT', requiredHeaders: { 'Content-Type': 'a/b' } },
-          }
-        : {},
-    )
+  vi.mocked(apiFetch).mockImplementation(async (path) =>
+    path.endsWith('/upload')
+      ? {
+          scratchKey: 'scratch/1.pdf',
+          upload: { url: uploadUrl, method: 'PUT', requiredHeaders: { 'Content-Type': 'a/b' } },
+        }
+      : {},
+  )
 })
-
-afterEach(() => vi.unstubAllGlobals())
 
 const manual = new File(['hello'], 'manual.pdf', { type: 'application/pdf' })
 const paths = () => vi.mocked(apiFetch).mock.calls.map(([path]) => path)

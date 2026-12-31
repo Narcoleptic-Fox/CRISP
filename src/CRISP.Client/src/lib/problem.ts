@@ -16,8 +16,12 @@ function problemOf(error: unknown): Problem {
     : {}
 }
 
-/** The message to show for a failed request. */
+/** A failure the client found itself, with a message written for the user. */
+export class UserFacingError extends Error {}
+
+/** The message to show for a failed action. Any other error is not written for the user. */
 export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof UserFacingError) return error.message
   const { detail, errors, title } = problemOf(error)
   const messages = Object.values(errors ?? {}).flat()
   return detail ?? (messages.length > 0 ? messages.join(' ') : (title ?? fallback))
@@ -25,21 +29,18 @@ export function errorMessage(error: unknown, fallback: string): string {
 
 /**
  * Shows why the server refused a form: on the fields it named, and in a toast for everything else.
- *
- * `fields` names the form field for a server property that the form calls something else.
  */
 export function showFormError<TValues extends FieldValues>(
   form: UseFormReturn<TValues>,
   error: unknown,
   fallback: string,
-  fields: Record<string, Path<TValues>> = {},
 ): void {
   const values = form.getValues()
   const unplaced: string[] = []
   let placed = false
 
   for (const [property, messages] of Object.entries(problemOf(error).errors ?? {})) {
-    const name = fields[property] ?? property.charAt(0).toLowerCase() + property.slice(1)
+    const name = property.charAt(0).toLowerCase() + property.slice(1)
     if (name in values) {
       const options = { shouldFocus: !placed }
       form.setError(name as Path<TValues>, { type: 'server', message: messages.join(' ') }, options)

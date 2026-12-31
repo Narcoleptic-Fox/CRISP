@@ -38,9 +38,9 @@ invalidate the feature's query key on success. Error bodies are RFC 7807 problem
 `lib/problem.ts` turns them into what the user sees:
 
 - `showFormError(form, error, fallback)` is a form's `onError`. A validation message goes on the
-  field it is about, everything else into a toast. When the form calls a field something else than the
-  server does, name it in the last argument, as the user form does for `Username`.
-- `errorMessage(error, fallback)` is for actions that have no form.
+  field it is about, everything else into a toast.
+- `errorMessage(error, fallback)` is for actions that have no form. Of the client's own errors it shows
+  only a `UserFacingError`.
 
 ## Sign-in
 
