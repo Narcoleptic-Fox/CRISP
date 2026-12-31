@@ -1,10 +1,10 @@
 namespace CRISP.Core.Storage;
 
 /// <summary>
-/// Represents a request to create a temporary upload URL for a file attached to an entity.
+/// Represents a request for a temporary URL to upload a file to. Attach it with <see cref="AttachFile"/>.
 /// </summary>
 [ExportTsInterface]
-public sealed record CreatePresignedUploadUrl
+public sealed record CreatePresignedUploadUrl : ICommand<PendingUpload>
 {
     /// <summary>
     /// Gets the entity type that will own the uploaded file.

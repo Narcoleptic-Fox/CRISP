@@ -78,7 +78,7 @@ once deployed:
 | `RateLimiting__TrustedProxyNetworks__0` | Behind a load balancer every caller is the balancer's address until this is set; the anonymous limiter then throttles everyone together |
 | `SecurityHeaders__ConnectSources__0` | The SPA's CSP is only served from `wwwroot`, never by Vite; any third-party API the browser calls appears blocked for the first time here |
 | `Cors__AllowedOrigins__0` | Only when the client is served from a different origin |
-| `ObjectStorage__*` | The bucket origin is derived into the CSP; presigned uploads need the bucket's CORS rule to allow `PUT` from the site origin |
+| `ObjectStorage__*` | The bucket origin is derived into the CSP; presigned uploads need the bucket's CORS rule to allow `PUT` from the site origin, and a lifecycle rule to expire `scratch/` after a day |
 | `ASPNETCORE_ENVIRONMENT` | Anything but `Development` hides exception detail and the OpenAPI document |
 
 Health: `/health` and `/healthz` answer without authentication and without touching the database.

@@ -247,7 +247,8 @@
             "src/CRISP.Client/src/routes/items.tsx",
             "src/CRISP.Client/src/routes/item-detail.tsx",
             "tests/CRISP.Core.Tests/ItemValidatorTests.cs",
-            "tests/CRISP.Server.Tests/Integration/ItemEndpointTests.cs"
+            "tests/CRISP.Server.Tests/Integration/ItemEndpointTests.cs",
+            "tests/CRISP.Server.Tests/Integration/StorageEndpointTests.cs"
           ]
         },
         {

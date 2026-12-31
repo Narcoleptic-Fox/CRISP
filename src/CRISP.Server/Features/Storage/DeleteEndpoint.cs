@@ -10,10 +10,6 @@ namespace CRISP.Server.Features.Storage;
 
 public static class DeleteEndpoint
 {
-    private static readonly IEnumerable<Type> HasFileEntities = typeof(IHasStoredFiles).Assembly.GetTypes()
-                                                                                       .Where(t => typeof(IHasStoredFiles).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract)
-                                                                                       .ToList();
-
     public static RouteGroupBuilder Map(this RouteGroupBuilder group)
     {
         group.MapDelete("/{fileId:guid}", HandleAsync)
@@ -41,8 +37,7 @@ public static class DeleteEndpoint
         if (entityId == Guid.Empty)
             return Results.BadRequest("Entity ID is required.");
 
-        var entityName = entityType.Contains("Entity") ? entityType : $"{entityType}Entity";
-        var resolvedType = HasFileEntities.FirstOrDefault(t => t.Name.Equals(entityName, StringComparison.OrdinalIgnoreCase));
+        var resolvedType = FileOwners.FindType(entityType);
         if (resolvedType is null)
             return Results.BadRequest($"Entity does not support file attachments: {entityType}");
 

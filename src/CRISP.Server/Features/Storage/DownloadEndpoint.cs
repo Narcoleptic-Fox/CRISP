@@ -12,9 +12,6 @@ namespace CRISP.Server.Features.Storage;
 
 public static class DownloadEndpoint
 {
-    private static readonly IEnumerable<Type> HasFileEntities = typeof(IHasStoredFiles).Assembly.GetTypes()
-                                                                                       .Where(t => typeof(IHasStoredFiles).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract)
-                                                                                       .ToList();
     public static RouteGroupBuilder Map(this RouteGroupBuilder group)
     {
         group.MapPut("/download", HandleAsync)
@@ -36,8 +33,7 @@ public static class DownloadEndpoint
        ClaimsPrincipal claimsPrincipal,
        CancellationToken cancellationToken)
     {
-        var entityName = command.EntityType.Contains("Entity") ? command.EntityType : $"{command.EntityType}Entity";
-        var entityType = HasFileEntities.FirstOrDefault(t => t.Name.Equals(entityName, StringComparison.OrdinalIgnoreCase));
+        var entityType = FileOwners.FindType(command.EntityType);
         if (entityType is null)
             return Results.BadRequest($"Entity does not support file attachments: {command.EntityType}");
         var entity = await db.FindAsync(entityType, [command.EntityId], cancellationToken);
