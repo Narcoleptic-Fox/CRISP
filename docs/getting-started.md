@@ -96,8 +96,11 @@ DATABASE_HOST=127.0.0.1 DATABASE_NAME=inventory DATABASE_USER=postgres DATABASE_
   dotnet run --project src/Inventory.Migrator
 ```
 
-Expect `1 pending migration(s)`, then `Done. 1 migration(s) applied in total`. A second run reports
+Expect the pending migrations by name, then `Done.` and how many are applied. A second run reports
 `0 pending` and exits 0. Anything else is in [Migrations](/operations/migrations/).
+
+With `--auth entra`, add `FIRST_ADMIN_EMAIL=<the address you sign in with>` to that command. It makes you
+the first admin; without one, nobody can add users.
 
 ## Run it
 

@@ -38,7 +38,7 @@ public sealed class SecuritySchemeTransformer : IOpenApiDocumentTransformer
                 Type = SecuritySchemeType.ApiKey,
                 Name = ApiKeyAuthOptions.HeaderName,
                 In = ParameterLocation.Header,
-                Description = "API key for service-to-service authentication. Obtain from POST /api/v1/keys.",
+                Description = "API key for service-to-service authentication. Ask an administrator for one.",
             },
         };
 

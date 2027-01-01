@@ -1,4 +1,7 @@
 using CRISP.Server.Data;
+//#if (IncludeAuth)
+using CRISP.Server.Features.Identity;
+//#endif
 using DotNetEnv;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -42,6 +45,15 @@ internal static class Program
             return 2;
         }
 
+//#if (IncludeAuth)
+        var firstAdmin = builder.Configuration["FIRST_ADMIN_EMAIL"]?.Trim();
+        if (!string.IsNullOrEmpty(firstAdmin) && FirstAdmin.FindProblem(firstAdmin) is { } problem)
+        {
+            log.LogError("FIRST_ADMIN_EMAIL is '{Email}'. {Problem}", firstAdmin, problem);
+            return 2;
+        }
+
+//#endif
         // The tunnel, if any, has to be up before AddDatabaseInfrastructure runs: it probes the
         // server version once at registration.
         using var tunnel = OpenTunnelIfConfigured(log, ref target);
@@ -88,8 +100,38 @@ internal static class Program
             applied.Count,
             applied.LastOrDefault() ?? "(none)"
         );
+//#if (IncludeAuth)
+        await EnsureFirstAdminAsync(log, db, firstAdmin);
+//#endif
         return 0;
     }
+
+//#if (IncludeAuth)
+    private static async Task EnsureFirstAdminAsync(ILogger log, ApplicationDbContext db, string? email)
+    {
+        if (string.IsNullOrEmpty(email))
+        {
+            if (!await FirstAdmin.ExistsAsync(db))
+                log.LogWarning(
+                    "There is no active admin, so nobody can add users. Run again with FIRST_ADMIN_EMAIL set to the address the admin signs in with."
+                );
+            return;
+        }
+
+        switch (await FirstAdmin.EnsureAsync(db, email))
+        {
+            case FirstAdmin.Outcome.Created:
+                log.LogInformation("Created {Email} as the first admin.", email);
+                break;
+            case FirstAdmin.Outcome.Promoted:
+                log.LogInformation("There was no active admin. {Email} is one now.", email);
+                break;
+            case FirstAdmin.Outcome.AlreadyPresent:
+                log.LogInformation("There is an active admin already. FIRST_ADMIN_EMAIL was not used.");
+                break;
+        }
+    }
+//#endif
 
     /// <summary>
     /// Resolves where to migrate. A full connection string wins; otherwise the parts are assembled.

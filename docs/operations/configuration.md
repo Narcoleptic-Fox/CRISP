@@ -108,6 +108,7 @@ gitignored; `.env.example` shows the shape).
 | `BASTION_HOST` | unset | When set, an SSH tunnel is opened and the parts form are required |
 | `BASTION_USERNAME`, `BASTION_KEY_PATH` | | Private key file must exist |
 | `LOCAL_FORWARD_PORT` | 33700 | Local end of the tunnel |
+| `FIRST_ADMIN_EMAIL` | unset | Made an admin when there is no active one; see [Migrations](/operations/migrations/#create-the-first-admin) |
 
 ## Tests
 
