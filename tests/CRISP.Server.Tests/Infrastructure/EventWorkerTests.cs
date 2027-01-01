@@ -122,6 +122,22 @@ public sealed class EventWorkerTests
         _handled.ShouldBe([2]);
     }
 
+    // A host can be disposed while something else is still stopping it; the integration tests' host is.
+    [Fact(Timeout = 30_000)]
+    public async Task Disposing_EndsTheWorker_AndStoppingItAfterwardsIsHarmless()
+    {
+        await using var provider = Build();
+        _release.SetResult();
+        var worker = (EventWorker)await StartWithQueuedEventsAsync(provider);
+        while (_handled.Count < 6)
+            await Task.Delay(10, Ct);
+
+        worker.Dispose();
+
+        await worker.ExecuteTask.ShouldNotBeNull().WaitAsync(Ct);
+        await worker.StopAsync(Ct);
+    }
+
     /// <summary>Runs an action right after the first time the queue is found empty.</summary>
     private sealed class QueueWithGap(ChannelReader<BaseEvent> queue, Action inTheGap) : ChannelReader<BaseEvent>
     {

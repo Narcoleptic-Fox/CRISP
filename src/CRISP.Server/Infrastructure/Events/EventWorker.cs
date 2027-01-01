@@ -99,8 +99,9 @@ internal sealed class EventWorker(
     /// <inheritdoc />
     public override void Dispose()
     {
-        _shutdownStarted.Dispose();
+        // Cancelled but not disposed, as in the base class: StopAsync can still come after this.
         base.Dispose();
+        _shutdownStarted.Cancel();
     }
 
     private Task DispatchAsync(BaseEvent @event, CancellationToken cancellationToken)
