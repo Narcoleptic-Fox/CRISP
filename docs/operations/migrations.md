@@ -59,11 +59,34 @@ The tunnel is opened before EF touches the server and closed on exit. The parts 
 here so the Migrator knows which host and port to forward.
 :::
 
+## Create the first admin
+
+With `--auth entra`, only an admin can add users, so a new database lets nobody in. Set
+`FIRST_ADMIN_EMAIL` on the first run, to the address that person's token carries (usually the one they
+sign in with):
+
+```bash
+FIRST_ADMIN_EMAIL=ann@example.com ConnectionStrings__default="..." dotnet run --project src/CRISP.Migrator
+```
+
+| The database has | What happens |
+| --- | --- |
+| an active admin | Nothing. The setting can stay in the release job |
+| no active admin, and no account with this email | The account is created as an admin |
+| no active admin, but an account with this email | That account is activated and made an admin |
+
+The last row is also the way back in when the only admin has been deactivated. Without the setting, the
+Migrator warns when there is no active admin. Everyone else is added on the users page.
+
+This is part of the Migrator and not of the server on purpose. Whoever runs the Migrator can already
+change every row, so it gives them nothing new, and the running application has no way to hand out the
+role.
+
 ## Read the result
 
 ```mermaid
 flowchart TD
-    A[Start] --> B{Database configured?}
+    A[Start] --> B{Settings usable?}
     B -->|no| X2[exit 2<br/>nothing touched]
     B -->|yes| C[Log N pending and their names]
     C --> D[MigrateAsync]
@@ -79,7 +102,7 @@ flowchart TD
 | --- | --- | --- |
 | 0 | Applied and re-checked: nothing pending | Proceed with the deploy |
 | 1 | `MigrateAsync` returned but the database still reports pending migrations | Stop the deploy; inspect the database's `__EFMigrationsHistory` against the assembly |
-| 2 | No target: neither `ConnectionStrings__default` nor the `DATABASE_*` parts were set | Fix the environment; nothing was touched |
+| 2 | No target: neither `ConnectionStrings__default` nor the `DATABASE_*` parts were set. Or `FIRST_ADMIN_EMAIL` is not an email address | Fix the environment; nothing was touched |
 | other | Exception: wrong password, host unreachable, SQL error inside a migration | The log names it. A failed migration is rolled back per statement batch by the provider's transaction rules, which differ; check before re-running |
 
 The Migrator does not print the SQL it runs (`Database.Command` is filtered to Warning) so the

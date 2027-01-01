@@ -64,6 +64,7 @@ sequenceDiagram
 1. Push the image.
 2. Run the Migrator against the target database with the same assembly version as the image.
    Exit 0 or stop. See [Migrations](/operations/migrations/) for the exit codes and the bastion form.
+   On the first deployment, set `FIRST_ADMIN_EMAIL` too.
 3. Roll out. Because migrations are additive by convention (rename, do not drop; add nullable, then
    backfill), the previous image keeps working during the rollout.
 

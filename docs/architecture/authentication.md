@@ -60,6 +60,9 @@ principal), which only `/Users/me` relies on, so an unprovisioned caller can sti
 have no account (`403` with `code: "unprovisioned"`). A new endpoint without a policy is a bug the
 Viewer test in its feature's suite should catch.
 
+Users are added by an admin, and the first admin by the
+[Migrator](/operations/migrations/#create-the-first-admin).
+
 Production applications extend this at two seams: more policies in `Policies`, and extra claims
 added in the enricher (review lanes, per-application access, fine-grained permissions have all
 been done this way). The seams are stable; the extensions are per application.

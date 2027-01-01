@@ -152,6 +152,7 @@
             "tests/CRISP.Core.Tests/IdentityValidatorTests.cs",
             "tests/CRISP.Server.Tests/TestSupport/TestUserAuthHandler.cs",
             "tests/CRISP.Server.Tests/Integration/IdentityEndpointTests.cs",
+            "tests/CRISP.Server.Tests/Integration/FirstAdminTests.cs",
             "src/CRISP.Client/src/auth/AuthGate.tsx",
             "src/CRISP.Client/src/auth/msalConfig.ts",
             "src/CRISP.Client/src/components/user-menu.tsx",

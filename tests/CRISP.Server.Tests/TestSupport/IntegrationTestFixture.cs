@@ -68,7 +68,7 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
 
 //#if (IncludeAuth)
     /// <summary>Seeds an active application user and returns the email the test header should carry.</summary>
-    public async Task<string> SeedUserAsync(Roles role, string? email = null)
+    public async Task<string> SeedUserAsync(Roles role, string? email = null, bool isActive = true)
     {
         email ??= $"{role.ToString().ToLowerInvariant()}@crisp.test";
         await using var scope = Factory.Services.CreateAsyncScope();
@@ -79,7 +79,7 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
             Username = email.Split('@')[0],
             Email = email,
             Role = role,
-            IsActive = true,
+            IsActive = isActive,
         });
         await db.SaveChangesAsync();
         return email;
