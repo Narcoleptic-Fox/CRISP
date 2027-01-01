@@ -26,7 +26,9 @@ public static class EventServiceCollectionExtensions
         // between publishers (request scope) and the single worker.
         services.AddSingleton<EventPublisher>();
         services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<EventPublisher>());
-        services.AddHostedService<EventWorker>();
+        // The reader goes straight to the worker and is not registered: the channel allows only one.
+        services.AddHostedService(sp => ActivatorUtilities.CreateInstance<EventWorker>(
+            sp, sp.GetRequiredService<EventPublisher>().Reader));
 
         return services;
     }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading.Channels;
 
 namespace CRISP.Server.Tests.Infrastructure;
 
@@ -93,6 +94,71 @@ public sealed class EventWorkerTests
         await worker.StopAsync(Ct);
 
         _handled.ShouldBe([7]);
+    }
+
+    // An idle worker looks in the queue and then waits. Here the event and the stop both arrive between
+    // the two, which is where an event used to be lost.
+    [Fact(Timeout = 30_000)]
+    public async Task AnEventPublishedJustAfterTheLastLook_IsHandled()
+    {
+        await using var provider = Build();
+        _release.SetResult();
+        var publisher = provider.GetRequiredService<EventPublisher>();
+        var started = new TaskCompletionSource();
+        var stopping = new TaskCompletionSource<Task>();
+        EventWorker worker = null!;
+        var queue = new QueueWithGap(publisher.Reader, () =>
+        {
+            started.Task.Wait(Ct);
+            publisher.Publish(new Numbered(2)).AsTask().Wait(Ct);
+            stopping.SetResult(worker.StopAsync(Ct));
+        });
+        worker = ActivatorUtilities.CreateInstance<EventWorker>(provider, queue);
+
+        await worker.StartAsync(Ct);
+        started.SetResult();
+        await await stopping.Task.WaitAsync(Ct);
+
+        _handled.ShouldBe([2]);
+    }
+
+    // A host can be disposed while something else is still stopping it; the integration tests' host is.
+    [Fact(Timeout = 30_000)]
+    public async Task Disposing_EndsTheWorker_AndStoppingItAfterwardsIsHarmless()
+    {
+        await using var provider = Build();
+        _release.SetResult();
+        var worker = (EventWorker)await StartWithQueuedEventsAsync(provider);
+        while (_handled.Count < 6)
+            await Task.Delay(10, Ct);
+
+        worker.Dispose();
+
+        await worker.ExecuteTask.ShouldNotBeNull().WaitAsync(Ct);
+        await worker.StopAsync(Ct);
+    }
+
+    /// <summary>Runs an action right after the first time the queue is found empty.</summary>
+    private sealed class QueueWithGap(ChannelReader<BaseEvent> queue, Action inTheGap) : ChannelReader<BaseEvent>
+    {
+        private bool _done;
+
+        public override bool TryRead([MaybeNullWhen(false)] out BaseEvent item)
+        {
+            if (queue.TryRead(out item))
+                return true;
+
+            if (!_done)
+            {
+                _done = true;
+                inTheGap();
+            }
+
+            return false;
+        }
+
+        public override ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken = default) =>
+            queue.WaitToReadAsync(cancellationToken);
     }
 
     private sealed record Numbered(int Number) : BaseEvent;
