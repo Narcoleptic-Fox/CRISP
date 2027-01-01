@@ -104,16 +104,19 @@ public sealed class EventWorkerTests
         await using var provider = Build();
         _release.SetResult();
         var publisher = provider.GetRequiredService<EventPublisher>();
+        var started = new TaskCompletionSource();
         var stopping = new TaskCompletionSource<Task>();
         EventWorker worker = null!;
         var queue = new QueueWithGap(publisher.Reader, () =>
         {
+            started.Task.Wait(Ct);
             publisher.Publish(new Numbered(2)).AsTask().Wait(Ct);
             stopping.SetResult(worker.StopAsync(Ct));
         });
         worker = ActivatorUtilities.CreateInstance<EventWorker>(provider, queue);
 
         await worker.StartAsync(Ct);
+        started.SetResult();
         await await stopping.Task.WaitAsync(Ct);
 
         _handled.ShouldBe([2]);
