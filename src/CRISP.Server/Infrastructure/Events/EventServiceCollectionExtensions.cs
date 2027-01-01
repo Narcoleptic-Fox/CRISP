@@ -26,6 +26,7 @@ public static class EventServiceCollectionExtensions
         // between publishers (request scope) and the single worker.
         services.AddSingleton<EventPublisher>();
         services.AddSingleton<IEventPublisher>(sp => sp.GetRequiredService<EventPublisher>());
+        services.AddSingleton(sp => sp.GetRequiredService<EventPublisher>().Reader);
         services.AddHostedService<EventWorker>();
 
         return services;

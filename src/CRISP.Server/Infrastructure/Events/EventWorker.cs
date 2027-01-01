@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using CRISP.Server.Common;
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Threading.Channels;
 
 namespace CRISP.Server.Infrastructure.Events;
 
@@ -13,7 +14,7 @@ namespace CRISP.Server.Infrastructure.Events;
 /// stops the worker or blocks the others.
 /// </summary>
 internal sealed class EventWorker(
-    EventPublisher publisher,
+    ChannelReader<BaseEvent> queue,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
     IOptions<EventWorkerOptions> options,
@@ -45,13 +46,27 @@ internal sealed class EventWorker(
         {
             while (true)
             {
-                while (publisher.Reader.TryRead(out var @event))
+                // Asked before emptying the queue, not after: an event published before the stop is
+                // then certain to be seen, even one that arrives right after the last look.
+                var isLastPass = _shutdownStarted.IsCancellationRequested;
+
+                while (queue.TryRead(out var @event))
                     await DispatchAsync(@event, stoppingToken);
 
-                await publisher.Reader.WaitToReadAsync(_shutdownStarted.Token);
+                if (isLastPass)
+                    return;
+
+                try
+                {
+                    await queue.WaitToReadAsync(_shutdownStarted.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Stopping. Go round once more for what came in meanwhile.
+                }
             }
         }
-        catch (OperationCanceledException) when (_shutdownStarted.IsCancellationRequested)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
         }
     }
@@ -75,7 +90,7 @@ internal sealed class EventWorker(
             if (!execution.IsCompleted)
                 logger.LogError(
                     "Shutdown timed out while handling an event; {Count} more in the queue are lost.",
-                    publisher.Reader.Count);
+                    queue.Count);
         }
 
         await base.StopAsync(cancellationToken);
