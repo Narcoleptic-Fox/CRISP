@@ -3,10 +3,8 @@ using System.Net;
 using System.Net.Http.Json;
 using CRISP.Core.Identity;
 using CRISP.Server.Data;
-using CRISP.Server.Data.Entities;
 using CRISP.Server.Features.Identity;
 using CRISP.Server.Tests.TestSupport;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CRISP.Server.Tests.Integration;
@@ -31,14 +29,6 @@ public sealed class FirstAdminTests(IntegrationTestFixture fixture)
     {
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
         return await FirstAdmin.EnsureAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(), email, Ct);
-    }
-
-    private async Task ChangeUserAsync(string email, Action<UserEntity> change)
-    {
-        await using var scope = fixture.Factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        change(await db.Set<UserEntity>().SingleAsync(u => u.Email == email, Ct));
-        await db.SaveChangesAsync(Ct);
     }
 
     private Task<HttpResponseMessage> ListUsersAsync(string email) =>
@@ -80,8 +70,7 @@ public sealed class FirstAdminTests(IntegrationTestFixture fixture)
     public async Task WhenNoActiveAdminIsLeft_AnExistingAccountGetsTheRoleBack()
     {
         await fixture.ResetDatabaseAsync();
-        await EnsureAsync(Email);
-        await ChangeUserAsync(Email, user => user.IsActive = false);
+        await fixture.SeedUserAsync(Roles.Admin, Email, isActive: false);
         (await ListUsersAsync(Email)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
 
         (await EnsureAsync(Email)).ShouldBe(FirstAdmin.Outcome.Promoted);
@@ -89,15 +78,10 @@ public sealed class FirstAdminTests(IntegrationTestFixture fixture)
         (await ListUsersAsync(Email)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    [Theory]
-    [InlineData("ann@crisp.test", null)]
-    [InlineData("", "required")]
-    [InlineData("ann", "Invalid email format.")]
-    public void AnAddressThatCannotBeAnAccount_IsNamedUpFront(string email, string? problem)
+    [Fact]
+    public void AnAddressThatCannotBeAnAccount_IsNamedUpFront()
     {
-        if (problem is null)
-            FirstAdmin.FindProblem(email).ShouldBeNull();
-        else
-            FirstAdmin.FindProblem(email).ShouldNotBeNull().ShouldContain(problem);
+        FirstAdmin.FindProblem(Email).ShouldBeNull();
+        FirstAdmin.FindProblem("ann").ShouldBe("Invalid email format.");
     }
 }

@@ -45,12 +45,13 @@ public static class FirstAdmin
             return Outcome.AlreadyPresent;
 
         var user = await db.Set<UserEntity>().FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
-        var outcome = user is null ? Outcome.Created : Outcome.Promoted;
+        var outcome = Outcome.Promoted;
         if (user is null)
         {
             // The email doubles as the username until the person is renamed on the users page.
             user = new UserEntity { Username = email, Email = email };
             db.Add(user);
+            outcome = Outcome.Created;
         }
 
         user.Role = Roles.Admin;
@@ -65,6 +66,6 @@ public static class FirstAdmin
     {
         var result = new CreateUserValidator().Validate(
             new CreateUser { Username = email, Email = email, Role = Roles.Admin, IsActive = true });
-        return result.IsValid ? null : string.Join(" ", result.Errors.Select(error => error.ErrorMessage));
+        return result.IsValid ? null : result.ToString(" ");
     }
 }
